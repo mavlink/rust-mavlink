@@ -3,8 +3,8 @@
 #![cfg(any(feature = "std", feature = "tokio"))]
 
 use mavlink_core::{
-    MAV_STX, MAV_STX_V2, MAVLinkV1MessageRaw, MAVLinkV2MessageRaw, MavHeader, MavlinkVersion,
-    Message, error::ParserError,
+    MAV_STX_V2, MAVLinkV1MessageRaw, MAVLinkV2MessageRaw, MavHeader, MavlinkVersion, Message,
+    error::ParserError,
 };
 
 const HEADER: MavHeader = MavHeader {
@@ -102,7 +102,7 @@ mod blocking {
         error::{MessageReadError, ParserError},
     };
 
-    use super::{HEADER, MAV_STX, MAV_STX_V2, TestMessage, v1_frame, v2_frame};
+    use super::{HEADER, MAV_STX_V2, TestMessage, v1_frame, v2_frame};
 
     #[cfg(feature = "mav2-message-signing")]
     #[test]
@@ -249,26 +249,15 @@ mod blocking {
     }
 
     #[test]
-    fn exact_version_ignores_incomplete_other_version_candidate() {
+    fn exact_version_does_not_scan_inside_incomplete_v2_candidate() {
         let v1 = v1_frame(13);
         let mut before_v1 = vec![MAV_STX_V2, u8::MAX, 0];
         before_v1.extend_from_slice(v1.raw_bytes());
-        assert_eq!(
+        assert!(matches!(
             MavlinkReader::new(before_v1.as_slice())
-                .read_message::<TestMessage>(mavlink_core::MavlinkVersion::V1)
-                .unwrap(),
-            (HEADER, TestMessage(13))
-        );
-
-        let v2 = v2_frame(14);
-        let mut before_v2 = vec![MAV_STX, u8::MAX];
-        before_v2.extend_from_slice(v2.raw_bytes());
-        assert_eq!(
-            MavlinkReader::new(before_v2.as_slice())
-                .read_message::<TestMessage>(mavlink_core::MavlinkVersion::V2)
-                .unwrap(),
-            (HEADER, TestMessage(14))
-        );
+                .read_message::<TestMessage>(mavlink_core::MavlinkVersion::V1),
+            Err(MessageReadError::Io(error)) if error.kind() == io::ErrorKind::UnexpectedEof
+        ));
     }
 }
 
@@ -277,10 +266,12 @@ mod asynchronous {
     use core::{future::Future, pin::Pin, task::Poll};
     use std::{io, task::Context};
 
-    use mavlink_core::AsyncMavlinkReader;
+    use mavlink_core::{AsyncMavlinkReader, MAV_STX, error::MessageReadError};
     use tokio::io::{AsyncRead, ReadBuf};
 
-    use super::{HEADER, MAV_STX, MAV_STX_V2, TestMessage, v1_frame, v2_frame};
+    #[cfg(feature = "mav2-message-signing")]
+    use super::v1_frame;
+    use super::{HEADER, TestMessage, v2_frame};
 
     #[cfg(feature = "mav2-message-signing")]
     #[tokio::test]
@@ -379,27 +370,15 @@ mod asynchronous {
     }
 
     #[tokio::test]
-    async fn exact_version_ignores_incomplete_other_version_candidate() {
-        let v1 = v1_frame(15);
-        let mut before_v1 = vec![MAV_STX_V2, u8::MAX, 0];
-        before_v1.extend_from_slice(v1.raw_bytes());
-        assert_eq!(
-            AsyncMavlinkReader::new(before_v1.as_slice())
-                .read_message::<TestMessage>(mavlink_core::MavlinkVersion::V1)
-                .await
-                .unwrap(),
-            (HEADER, TestMessage(15))
-        );
-
+    async fn exact_version_does_not_scan_inside_incomplete_v1_candidate() {
         let v2 = v2_frame(16);
         let mut before_v2 = vec![MAV_STX, u8::MAX];
         before_v2.extend_from_slice(v2.raw_bytes());
-        assert_eq!(
+        assert!(matches!(
             AsyncMavlinkReader::new(before_v2.as_slice())
                 .read_message::<TestMessage>(mavlink_core::MavlinkVersion::V2)
-                .await
-                .unwrap(),
-            (HEADER, TestMessage(16))
-        );
+                .await,
+            Err(MessageReadError::Io(error)) if error.kind() == io::ErrorKind::UnexpectedEof
+        ));
     }
 }

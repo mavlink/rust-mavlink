@@ -98,8 +98,7 @@ impl<'a> FrameRef<'a> {
 ///
 /// The buffer can hold at least one maximum-size MAVLink frame. Input may
 /// arrive in arbitrary chunks; complete trailing frames remain buffered for
-/// the next call. Invalid candidates are retried from their second byte so an
-/// embedded framing marker cannot be lost.
+/// the next call. Rejected candidates are skipped up to their declared end.
 pub(crate) struct FrameDecoder {
     #[cfg(feature = "std")]
     buffer: Box<[u8]>,
@@ -153,7 +152,7 @@ impl FrameDecoder {
         dialect: &D,
     ) -> Option<FrameMeta> {
         loop {
-            self.seek_marker(filter)?;
+            self.seek_marker()?;
 
             let version = marker_version(self.buffer[self.start])?;
             let candidate = &self.buffer[self.start..self.end];
@@ -165,23 +164,17 @@ impl FrameDecoder {
                 return None;
             }
 
-            if version == MavlinkVersion::V2
-                && candidate[consts::v2::INCOMPAT_FLAGS_OFFSET] & !consts::v2::SUPPORTED_IFLAGS != 0
-            {
-                self.reject_candidate();
-                continue;
-            }
-
             let payload_len = usize::from(candidate[consts::PAYLOAD_LEN_OFFSET]);
-            let signature_len = if version == MavlinkVersion::V2
-                && candidate[consts::v2::INCOMPAT_FLAGS_OFFSET] & consts::v2::IFLAG_SIGNED != 0
-            {
+            let incompat_flags = match version {
+                MavlinkVersion::V1 => 0,
+                MavlinkVersion::V2 => candidate[consts::v2::INCOMPAT_FLAGS_OFFSET],
+            };
+            let signature_len = if incompat_flags & consts::v2::IFLAG_SIGNED != 0 {
                 consts::v2::SIGNATURE_SIZE
             } else {
                 0
             };
-            let is_32bit_sysid = version == MavlinkVersion::V2
-                && candidate[consts::v2::INCOMPAT_FLAGS_OFFSET] & consts::v2::IFLAG_SYSID32 != 0;
+            let is_32bit_sysid = incompat_flags & consts::v2::IFLAG_SYSID32 != 0;
             let header_len = match version {
                 MavlinkVersion::V1 => consts::v1::HEADER_SIZE,
                 MavlinkVersion::V2 if is_32bit_sysid => {
@@ -189,13 +182,22 @@ impl FrameDecoder {
                 }
                 MavlinkVersion::V2 => consts::v2::MIN_HEADER_SIZE,
             };
-            let frame_len =
-                consts::STX_SIZE + header_len + payload_len + consts::CHECKSUM_SIZE + signature_len;
+            let checksum_offset = consts::STX_SIZE + header_len + payload_len;
+            let frame_len = checksum_offset + consts::CHECKSUM_SIZE + signature_len;
             if candidate.len() < frame_len {
                 return None;
             }
+            let meta = FrameMeta {
+                version,
+                len: frame_len,
+            };
+            if matches!(filter, VersionFilter::Exact(required) if version != required)
+                || incompat_flags & !consts::v2::SUPPORTED_IFLAGS != 0
+            {
+                self.advance(meta);
+                continue;
+            }
 
-            let checksum_offset = consts::STX_SIZE + header_len + payload_len;
             let expected =
                 u16::from_le_bytes([candidate[checksum_offset], candidate[checksum_offset + 1]]);
             let message_id = match version {
@@ -208,19 +210,16 @@ impl FrameDecoder {
                 }
             };
             let Some(extra_crc) = dialect.extra_crc(message_id) else {
-                self.reject_candidate();
+                self.advance(meta);
                 continue;
             };
             let actual = calculate_crc(&candidate[consts::STX_SIZE..checksum_offset], extra_crc);
 
             if actual == expected {
-                return Some(FrameMeta {
-                    version,
-                    len: frame_len,
-                });
+                return Some(meta);
             }
 
-            self.reject_candidate();
+            self.advance(meta);
         }
     }
 
@@ -241,8 +240,8 @@ impl FrameDecoder {
         }
     }
 
-    fn seek_marker(&mut self, filter: VersionFilter) -> Option<()> {
-        let offset = find_marker(&self.buffer[self.start..self.end], filter);
+    fn seek_marker(&mut self) -> Option<()> {
+        let offset = find_marker(&self.buffer[self.start..self.end]);
         match offset {
             Some(offset) => {
                 self.start += offset;
@@ -256,11 +255,6 @@ impl FrameDecoder {
         }
     }
 
-    #[inline]
-    fn reject_candidate(&mut self) {
-        self.start += 1;
-    }
-
     fn compact(&mut self) {
         if self.start == 0 {
             return;
@@ -272,58 +266,21 @@ impl FrameDecoder {
 }
 
 #[inline]
-fn find_marker(bytes: &[u8], filter: VersionFilter) -> Option<usize> {
+fn find_marker(bytes: &[u8]) -> Option<usize> {
     let (&first, tail) = bytes.split_first()?;
 
     // A synchronized stream starts at a marker. Keep that path free of
     // search setup while retaining SIMD-accelerated bulk resynchronization.
-    let offset = match filter {
-        VersionFilter::Exact(MavlinkVersion::V1) => {
-            if first == MAV_STX {
-                return Some(0);
-            }
-            find_byte(MAV_STX, tail)
-        }
-        VersionFilter::Exact(MavlinkVersion::V2) => {
-            if first == MAV_STX_V2 {
-                return Some(0);
-            }
-            find_byte(MAV_STX_V2, tail)
-        }
-        VersionFilter::Any => {
-            if first == MAV_STX || first == MAV_STX_V2 {
-                return Some(0);
-            }
-            find_two_bytes(MAV_STX, MAV_STX_V2, tail)
-        }
-    }?;
-    Some(offset + 1)
-}
-
-#[cfg(feature = "std")]
-#[inline]
-fn find_byte(needle: u8, bytes: &[u8]) -> Option<usize> {
-    memchr::memchr(needle, bytes)
-}
-
-#[cfg(not(feature = "std"))]
-#[inline]
-fn find_byte(needle: u8, bytes: &[u8]) -> Option<usize> {
-    bytes.iter().position(|&byte| byte == needle)
-}
-
-#[cfg(feature = "std")]
-#[inline]
-fn find_two_bytes(first: u8, second: u8, bytes: &[u8]) -> Option<usize> {
-    memchr::memchr2(first, second, bytes)
-}
-
-#[cfg(not(feature = "std"))]
-#[inline]
-fn find_two_bytes(first: u8, second: u8, bytes: &[u8]) -> Option<usize> {
-    bytes
+    if matches!(first, MAV_STX | MAV_STX_V2) {
+        return Some(0);
+    }
+    #[cfg(feature = "std")]
+    let offset = memchr::memchr2(MAV_STX, MAV_STX_V2, tail);
+    #[cfg(not(feature = "std"))]
+    let offset = tail
         .iter()
-        .position(|&byte| byte == first || byte == second)
+        .position(|&byte| matches!(byte, MAV_STX | MAV_STX_V2));
+    offset.map(|offset| offset + 1)
 }
 
 const fn marker_version(marker: u8) -> Option<MavlinkVersion> {
@@ -392,12 +349,17 @@ mod tests {
         }
     }
 
-    fn v2_frame(payload: &[u8]) -> std::vec::Vec<u8> {
-        let mut frame = std::vec![MAV_STX_V2, payload.len() as u8, 0, 0, 1, 2, 3, 0, 0, 0];
+    fn test_frame(header: &[u8], payload: &[u8]) -> std::vec::Vec<u8> {
+        let mut frame = header.to_vec();
+        frame[consts::PAYLOAD_LEN_OFFSET] = payload.len() as u8;
         frame.extend_from_slice(payload);
         let crc = calculate_crc(&frame[1..], TestMessage::extra_crc(0));
         frame.extend_from_slice(&crc.to_le_bytes());
         frame
+    }
+
+    fn v2_frame(payload: &[u8]) -> std::vec::Vec<u8> {
+        test_frame(&[MAV_STX_V2, 0, 0, 0, 1, 2, 3, 0, 0, 0], payload)
     }
 
     #[test]
@@ -433,18 +395,57 @@ mod tests {
     }
 
     #[test]
-    fn recovers_from_invalid_candidate_with_embedded_frame() {
-        let valid = v2_frame(&[42]);
-        let mut input = v2_frame(&[0; 32]);
-        input[10..10 + valid.len()].copy_from_slice(&valid);
+    fn skips_embedded_frames_in_rejected_candidates() {
+        let v1_frame = |payload: &[u8]| test_frame(&[MAV_STX, 0, 1, 2, 3, 0], payload);
+        let bad_crc = |mut frame: std::vec::Vec<u8>| {
+            *frame.last_mut().unwrap() ^= 1;
+            frame
+        };
+        let nested_v2 = v2_frame(&[42]);
+        // A one-byte short skip must not resume at either trailer marker.
+        let mut rejected_v2 = v2_frame(&nested_v2);
+        let checksum_offset = rejected_v2.len() - consts::CHECKSUM_SIZE;
+        rejected_v2[checksum_offset] ^= 1;
+        *rejected_v2.last_mut().unwrap() = MAV_STX_V2;
 
-        let mut decoder = FrameDecoder::new();
-        decoder.spare_capacity_mut()[..input.len()].copy_from_slice(&input);
-        decoder.commit(input.len());
-        let meta = decoder
-            .next_frame(VersionFilter::Any, &StaticDialect::<TestMessage>::new())
-            .expect("embedded frame");
-        assert_eq!(decoder.frame(meta).payload(), [42]);
+        let flags = 0x80 | consts::v2::IFLAG_SIGNED;
+        let mut rejected_signed =
+            test_frame(&[MAV_STX_V2, 0, flags, 0, 1, 2, 3, 0, 0, 0], &nested_v2);
+        rejected_signed.extend_from_slice(&[0; consts::v2::SIGNATURE_SIZE]);
+        *rejected_signed.last_mut().unwrap() = MAV_STX_V2;
+
+        let dialect = StaticDialect::<TestMessage>::new();
+        for (filter, mut input, next) in [
+            (
+                VersionFilter::Any,
+                bad_crc(v1_frame(&v1_frame(&[42]))),
+                v1_frame(&[43]),
+            ),
+            (VersionFilter::Any, rejected_v2, v2_frame(&[43])),
+            (VersionFilter::Any, rejected_signed, v2_frame(&[43])),
+            (
+                VersionFilter::Exact(MavlinkVersion::V2),
+                v1_frame(&nested_v2),
+                v2_frame(&[43]),
+            ),
+        ] {
+            let rejected_len = input.len();
+            input.extend_from_slice(&next);
+            for split in 0..=rejected_len {
+                let mut decoder = FrameDecoder::new();
+                decoder.spare_capacity_mut()[..split].copy_from_slice(&input[..split]);
+                decoder.commit(split);
+                assert!(decoder.next_frame(filter, &dialect).is_none());
+
+                let tail = &input[split..];
+                decoder.spare_capacity_mut()[..tail.len()].copy_from_slice(tail);
+                decoder.commit(tail.len());
+                let meta = decoder
+                    .next_frame(filter, &dialect)
+                    .expect("following frame");
+                assert_eq!(decoder.frame(meta).bytes(), next.as_slice());
+            }
+        }
     }
 
     #[test]
@@ -475,37 +476,17 @@ mod tests {
     }
 
     #[test]
-    fn marker_search_matches_scalar_reference() {
-        let filters = [
-            VersionFilter::Exact(MavlinkVersion::V1),
-            VersionFilter::Exact(MavlinkVersion::V2),
-            VersionFilter::Any,
-        ];
-
-        let both_markers = [0, MAV_STX_V2, MAV_STX];
-        assert_eq!(find_marker(&both_markers, VersionFilter::Any), Some(1));
-        assert_eq!(
-            find_marker(&both_markers, VersionFilter::Exact(MavlinkVersion::V1)),
-            Some(2)
-        );
+    fn marker_search_finds_either_version() {
+        assert_eq!(find_marker(&[0, MAV_STX_V2, MAV_STX]), Some(1));
 
         for len in 0..=consts::MAX_FRAME_SIZE {
             let mut bytes = std::vec![0; len];
-            for filter in filters {
-                assert_eq!(find_marker(&bytes, filter), None);
-            }
+            assert_eq!(find_marker(&bytes), None);
 
             for position in 0..len {
                 for marker in [MAV_STX, MAV_STX_V2] {
                     bytes[position] = marker;
-                    for filter in filters {
-                        let expected = bytes.iter().position(|&byte| match filter {
-                            VersionFilter::Exact(MavlinkVersion::V1) => byte == MAV_STX,
-                            VersionFilter::Exact(MavlinkVersion::V2) => byte == MAV_STX_V2,
-                            VersionFilter::Any => byte == MAV_STX || byte == MAV_STX_V2,
-                        });
-                        assert_eq!(find_marker(&bytes, filter), expected);
-                    }
+                    assert_eq!(find_marker(&bytes), Some(position));
                     bytes[position] = 0;
                 }
             }
