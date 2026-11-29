@@ -1,20 +1,19 @@
 #[cfg(all(feature = "default", feature = "dialect-ardupilotmega"))]
+mod test_shared;
+
+#[cfg(all(feature = "default", feature = "dialect-ardupilotmega"))]
 mod process_files {
+    use crate::test_shared::{LOG_FRAME_COUNT, RAW_LOG_PATH};
     use mavlink::MavConnection;
     use mavlink::dialects::ardupilotmega::MavMessage;
     use mavlink::error::MessageReadError;
 
     #[test]
     pub fn get_file() {
-        // Get path for download script
-        let tlog = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/log.tlog")
+        let filename = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(RAW_LOG_PATH)
             .canonicalize()
             .unwrap();
-
-        let tlog = tlog.to_str().unwrap();
-
-        let filename = std::path::Path::new(tlog);
         let filename = filename.to_str().unwrap();
         dbg!(filename);
 
@@ -49,9 +48,6 @@ mod process_files {
         }
 
         println!("Number of parsed messages: {counter}");
-        assert!(
-            counter == 1426,
-            "Unable to hit the necessary amount of matches"
-        );
+        assert_eq!(counter, LOG_FRAME_COUNT);
     }
 }
