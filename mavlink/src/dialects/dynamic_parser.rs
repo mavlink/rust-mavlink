@@ -211,7 +211,10 @@ pub(super) fn write_default(
         for output in output.chunks_exact_mut(element_size) {
             write_default(element_type, None, dialect_version, output);
         }
-    } else if let Some((_, value)) = enumeration.and_then(|enumeration| enumeration.entries.first())
+    } else if let Some((_, value)) = enumeration
+        // A bitmask (an enum with a primitive) defaults to no flags set.
+        .filter(|enumeration| enumeration.primitive.is_none())
+        .and_then(|enumeration| enumeration.entries.first())
     {
         for (output, value) in output.iter_mut().zip(value.to_le_bytes()) {
             *output = value;
