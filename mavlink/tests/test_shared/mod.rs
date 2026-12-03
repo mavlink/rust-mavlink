@@ -2,6 +2,9 @@
 
 use mavlink::consts::v2::IFLAG_SYSID32;
 
+pub const RAW_LOG_PATH: &str = "tests/log.raw";
+pub const LOG_FRAME_COUNT: usize = 1426;
+
 pub const COMMON_MSG_HEADER: mavlink::MavHeader = mavlink::MavHeader {
     sequence: 239,
     system_id: 1,
