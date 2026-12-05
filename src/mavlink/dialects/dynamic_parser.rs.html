@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `mavlink/src/dialects/dynamic_parser.rs`."><title>dynamic_parser.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-1e18a8e7.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="mavlink" data-themes="" data-resource-suffix="" data-rustdoc-version="1.102.0-nightly (064405c5f 2026-12-02)" data-channel="nightly" data-search-js="search-085293d4.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-419f3a3f.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-101b5a15.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">mavlink/dialects/</div>dynamic_parser.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Field value encoding for runtime loaded dialects.
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `mavlink/src/dialects/dynamic_parser.rs`."><title>dynamic_parser.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-1e18a8e7.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="mavlink" data-themes="" data-resource-suffix="" data-rustdoc-version="1.102.0-nightly (61893d563 2026-12-04)" data-channel="nightly" data-search-js="search-085293d4.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-419f3a3f.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-101b5a15.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">mavlink/dialects/</div>dynamic_parser.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Field value encoding for runtime loaded dialects.
 <a href=#2 id=2 data-nosnippet>2</a>
 <a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span>mavlink_bindgen::parser::MavType;
 <a href=#4 id=4 data-nosnippet>4</a><span class="kw">use </span>mavlink_core::bytes_mut::BytesMut;
@@ -211,139 +211,142 @@
 <a href=#211 id=211 data-nosnippet>211</a>        <span class="kw">for </span>output <span class="kw">in </span>output.chunks_exact_mut(element_size) {
 <a href=#212 id=212 data-nosnippet>212</a>            write_default(element_type, <span class="prelude-val">None</span>, dialect_version, output);
 <a href=#213 id=213 data-nosnippet>213</a>        }
-<a href=#214 id=214 data-nosnippet>214</a>    } <span class="kw">else if let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, value)) = enumeration.and_then(|enumeration| enumeration.entries.first())
-<a href=#215 id=215 data-nosnippet>215</a>    {
-<a href=#216 id=216 data-nosnippet>216</a>        <span class="kw">for </span>(output, value) <span class="kw">in </span>output.iter_mut().zip(value.to_le_bytes()) {
-<a href=#217 id=217 data-nosnippet>217</a>            <span class="kw-2">*</span>output = value;
-<a href=#218 id=218 data-nosnippet>218</a>        }
-<a href=#219 id=219 data-nosnippet>219</a>    } <span class="kw">else if </span><span class="macro">matches!</span>(mavtype, MavType::UInt8MavlinkVersion) {
-<a href=#220 id=220 data-nosnippet>220</a>        output[<span class="number">0</span>] = dialect_version.unwrap_or(<span class="number">0</span>);
-<a href=#221 id=221 data-nosnippet>221</a>    }
-<a href=#222 id=222 data-nosnippet>222</a>}
-<a href=#223 id=223 data-nosnippet>223</a>
-<a href=#224 id=224 data-nosnippet>224</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>cast_integer(mavtype: <span class="kw-2">&amp;</span>MavType, value: u64) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
-<a href=#225 id=225 data-nosnippet>225</a>    <span class="prelude-val">Some</span>(<span class="kw">match </span>mavtype {
-<a href=#226 id=226 data-nosnippet>226</a>        MavType::UInt8 | MavType::UInt8MavlinkVersion | MavType::Char =&gt; u64::from(value <span class="kw">as </span>u8),
-<a href=#227 id=227 data-nosnippet>227</a>        MavType::UInt16 =&gt; u64::from(value <span class="kw">as </span>u16),
-<a href=#228 id=228 data-nosnippet>228</a>        MavType::UInt32 =&gt; u64::from(value <span class="kw">as </span>u32),
-<a href=#229 id=229 data-nosnippet>229</a>        MavType::UInt64 | MavType::Int64 =&gt; value,
-<a href=#230 id=230 data-nosnippet>230</a>        MavType::Int8 =&gt; value <span class="kw">as </span>i8 <span class="kw">as </span>u64,
-<a href=#231 id=231 data-nosnippet>231</a>        MavType::Int16 =&gt; value <span class="kw">as </span>i16 <span class="kw">as </span>u64,
-<a href=#232 id=232 data-nosnippet>232</a>        MavType::Int32 =&gt; value <span class="kw">as </span>i32 <span class="kw">as </span>u64,
-<a href=#233 id=233 data-nosnippet>233</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">None</span>,
-<a href=#234 id=234 data-nosnippet>234</a>    })
-<a href=#235 id=235 data-nosnippet>235</a>}
-<a href=#236 id=236 data-nosnippet>236</a>
-<a href=#237 id=237 data-nosnippet>237</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>enum_value_fits(mavtype: <span class="kw-2">&amp;</span>MavType, value: u64) -&gt; bool {
-<a href=#238 id=238 data-nosnippet>238</a>    <span class="kw">match </span>mavtype {
-<a href=#239 id=239 data-nosnippet>239</a>        MavType::Int8 =&gt; i8::try_from(value).is_ok(),
-<a href=#240 id=240 data-nosnippet>240</a>        MavType::Int16 =&gt; i16::try_from(value).is_ok(),
-<a href=#241 id=241 data-nosnippet>241</a>        MavType::Int32 =&gt; i32::try_from(value).is_ok(),
-<a href=#242 id=242 data-nosnippet>242</a>        MavType::Int64 =&gt; i64::try_from(value).is_ok(),
-<a href=#243 id=243 data-nosnippet>243</a>        <span class="kw">_ </span>=&gt; cast_integer(mavtype, value) == <span class="prelude-val">Some</span>(value),
-<a href=#244 id=244 data-nosnippet>244</a>    }
-<a href=#245 id=245 data-nosnippet>245</a>}
-<a href=#246 id=246 data-nosnippet>246</a>
-<a href=#247 id=247 data-nosnippet>247</a><span class="kw">fn </span>write_char_array(length: usize, value: <span class="kw-2">&amp;</span>DynamicValue, output: <span class="kw-2">&amp;mut </span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;(), String&gt; {
-<a href=#248 id=248 data-nosnippet>248</a>    <span class="kw">match </span>value {
-<a href=#249 id=249 data-nosnippet>249</a>        DynamicValue::String(value) =&gt; {
-<a href=#250 id=250 data-nosnippet>250</a>            <span class="kw">let </span>value = value.as_bytes();
-<a href=#251 id=251 data-nosnippet>251</a>            <span class="kw">let </span>copied = value.len().min(length);
-<a href=#252 id=252 data-nosnippet>252</a>            output.fill(<span class="number">0</span>);
-<a href=#253 id=253 data-nosnippet>253</a>            output[..copied].copy_from_slice(<span class="kw-2">&amp;</span>value[..copied]);
-<a href=#254 id=254 data-nosnippet>254</a>            <span class="prelude-val">Ok</span>(())
-<a href=#255 id=255 data-nosnippet>255</a>        }
-<a href=#256 id=256 data-nosnippet>256</a>        DynamicValue::Array(values) <span class="kw">if </span>values.len() == length =&gt; {
-<a href=#257 id=257 data-nosnippet>257</a>            <span class="kw">for </span>(value, byte) <span class="kw">in </span>values.iter().zip(output) {
-<a href=#258 id=258 data-nosnippet>258</a>                <span class="kw">let </span>DynamicValue::U8(value) = value <span class="kw">else </span>{
-<a href=#259 id=259 data-nosnippet>259</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="string">"expected u8 character array elements"</span>.to_owned());
-<a href=#260 id=260 data-nosnippet>260</a>                };
-<a href=#261 id=261 data-nosnippet>261</a>                <span class="kw-2">*</span>byte = <span class="kw-2">*</span>value;
-<a href=#262 id=262 data-nosnippet>262</a>            }
-<a href=#263 id=263 data-nosnippet>263</a>            <span class="prelude-val">Ok</span>(())
-<a href=#264 id=264 data-nosnippet>264</a>        }
-<a href=#265 id=265 data-nosnippet>265</a>        DynamicValue::Array(values) =&gt; <span class="prelude-val">Err</span>(<span class="macro">format!</span>(
-<a href=#266 id=266 data-nosnippet>266</a>            <span class="string">"expected a character array of {length} values, got {}"</span>,
-<a href=#267 id=267 data-nosnippet>267</a>            values.len()
-<a href=#268 id=268 data-nosnippet>268</a>        )),
-<a href=#269 id=269 data-nosnippet>269</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="macro">format!</span>(<span class="string">"expected a string or array of {length} bytes"</span>)),
-<a href=#270 id=270 data-nosnippet>270</a>    }
-<a href=#271 id=271 data-nosnippet>271</a>}
-<a href=#272 id=272 data-nosnippet>272</a>
-<a href=#273 id=273 data-nosnippet>273</a><span class="kw">fn </span>integer_value(value: <span class="kw-2">&amp;</span>DynamicValue) -&gt; <span class="prelude-ty">Result</span>&lt;u64, String&gt; {
-<a href=#274 id=274 data-nosnippet>274</a>    <span class="prelude-val">Ok</span>(<span class="kw">match </span>value {
-<a href=#275 id=275 data-nosnippet>275</a>        DynamicValue::U8(value) =&gt; u64::from(<span class="kw-2">*</span>value),
-<a href=#276 id=276 data-nosnippet>276</a>        DynamicValue::U16(value) =&gt; u64::from(<span class="kw-2">*</span>value),
-<a href=#277 id=277 data-nosnippet>277</a>        DynamicValue::U32(value) =&gt; u64::from(<span class="kw-2">*</span>value),
-<a href=#278 id=278 data-nosnippet>278</a>        DynamicValue::U64(value) =&gt; <span class="kw-2">*</span>value,
-<a href=#279 id=279 data-nosnippet>279</a>        DynamicValue::I8(value) =&gt; <span class="kw-2">*</span>value <span class="kw">as </span>u64,
-<a href=#280 id=280 data-nosnippet>280</a>        DynamicValue::I16(value) =&gt; <span class="kw-2">*</span>value <span class="kw">as </span>u64,
-<a href=#281 id=281 data-nosnippet>281</a>        DynamicValue::I32(value) =&gt; <span class="kw-2">*</span>value <span class="kw">as </span>u64,
-<a href=#282 id=282 data-nosnippet>282</a>        DynamicValue::I64(value) =&gt; <span class="kw-2">*</span>value <span class="kw">as </span>u64,
-<a href=#283 id=283 data-nosnippet>283</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="string">"expected an integer or enum name"</span>.to_owned()),
-<a href=#284 id=284 data-nosnippet>284</a>    })
-<a href=#285 id=285 data-nosnippet>285</a>}
-<a href=#286 id=286 data-nosnippet>286</a>
-<a href=#287 id=287 data-nosnippet>287</a><span class="kw">fn </span>parse_enum_value(value: <span class="kw-2">&amp;</span>str, enumeration: <span class="kw-2">&amp;</span>DynamicEnumDefinition) -&gt; <span class="prelude-ty">Result</span>&lt;u64, String&gt; {
-<a href=#288 id=288 data-nosnippet>288</a>    <span class="kw">if </span>enumeration.primitive.is_some() {
-<a href=#289 id=289 data-nosnippet>289</a>        <span class="kw">if </span>value.trim().is_empty() {
-<a href=#290 id=290 data-nosnippet>290</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="number">0</span>);
-<a href=#291 id=291 data-nosnippet>291</a>        }
-<a href=#292 id=292 data-nosnippet>292</a>        value.split(<span class="string">'|'</span>).try_fold(<span class="number">0</span>, |bits, name| {
-<a href=#293 id=293 data-nosnippet>293</a>            <span class="kw">let </span>name = name.trim();
-<a href=#294 id=294 data-nosnippet>294</a>            <span class="kw">let </span>value = <span class="kw">if let </span><span class="prelude-val">Some</span>(hex) = name.strip_prefix(<span class="string">"0x"</span>) {
-<a href=#295 id=295 data-nosnippet>295</a>                u64::from_str_radix(hex, <span class="number">16</span>).map_err(|<span class="kw">_</span>| <span class="macro">format!</span>(<span class="string">"invalid bitmask value {name}"</span>))<span class="question-mark">?
-<a href=#296 id=296 data-nosnippet>296</a>            </span>} <span class="kw">else </span>{
-<a href=#297 id=297 data-nosnippet>297</a>                enum_entry_value(enumeration, name)<span class="question-mark">?
-<a href=#298 id=298 data-nosnippet>298</a>            </span>};
-<a href=#299 id=299 data-nosnippet>299</a>            <span class="prelude-val">Ok</span>(bits | value)
-<a href=#300 id=300 data-nosnippet>300</a>        })
-<a href=#301 id=301 data-nosnippet>301</a>    } <span class="kw">else </span>{
-<a href=#302 id=302 data-nosnippet>302</a>        enum_entry_value(enumeration, value)
-<a href=#303 id=303 data-nosnippet>303</a>    }
-<a href=#304 id=304 data-nosnippet>304</a>}
-<a href=#305 id=305 data-nosnippet>305</a>
-<a href=#306 id=306 data-nosnippet>306</a><span class="kw">fn </span>enum_entry_value(enumeration: <span class="kw-2">&amp;</span>DynamicEnumDefinition, name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;u64, String&gt; {
-<a href=#307 id=307 data-nosnippet>307</a>    enumeration
-<a href=#308 id=308 data-nosnippet>308</a>        .entries
-<a href=#309 id=309 data-nosnippet>309</a>        .iter()
-<a href=#310 id=310 data-nosnippet>310</a>        .find_map(|(entry, value)| (entry == name).then_some(<span class="kw-2">*</span>value))
-<a href=#311 id=311 data-nosnippet>311</a>        .ok_or_else(|| <span class="macro">format!</span>(<span class="string">"unknown entry {name} in enum {}"</span>, enumeration.name))
-<a href=#312 id=312 data-nosnippet>312</a>}
-<a href=#313 id=313 data-nosnippet>313</a>
-<a href=#314 id=314 data-nosnippet>314</a><span class="attr">#[cfg(test)]
-<a href=#315 id=315 data-nosnippet>315</a></span><span class="kw">mod </span>tests {
-<a href=#316 id=316 data-nosnippet>316</a>    <span class="kw">use super</span>::{MavType, write_value};
-<a href=#317 id=317 data-nosnippet>317</a>
-<a href=#318 id=318 data-nosnippet>318</a>    <span class="attr">#[test]
-<a href=#319 id=319 data-nosnippet>319</a>    </span><span class="kw">fn </span>numeric_types_must_match() {
-<a href=#320 id=320 data-nosnippet>320</a>        <span class="kw">let </span>values = [
-<a href=#321 id=321 data-nosnippet>321</a>            (MavType::UInt8, <span class="number">1u8</span>.into()),
-<a href=#322 id=322 data-nosnippet>322</a>            (MavType::UInt16, <span class="number">1u16</span>.into()),
-<a href=#323 id=323 data-nosnippet>323</a>            (MavType::UInt32, <span class="number">1u32</span>.into()),
-<a href=#324 id=324 data-nosnippet>324</a>            (MavType::UInt64, <span class="number">1u64</span>.into()),
-<a href=#325 id=325 data-nosnippet>325</a>            (MavType::Int8, <span class="number">1i8</span>.into()),
-<a href=#326 id=326 data-nosnippet>326</a>            (MavType::Int16, <span class="number">1i16</span>.into()),
-<a href=#327 id=327 data-nosnippet>327</a>            (MavType::Int32, <span class="number">1i32</span>.into()),
-<a href=#328 id=328 data-nosnippet>328</a>            (MavType::Int64, <span class="number">1i64</span>.into()),
-<a href=#329 id=329 data-nosnippet>329</a>            (MavType::Float, <span class="number">1.0f32</span>.into()),
-<a href=#330 id=330 data-nosnippet>330</a>            (MavType::Double, <span class="number">1.0f64</span>.into()),
-<a href=#331 id=331 data-nosnippet>331</a>        ];
-<a href=#332 id=332 data-nosnippet>332</a>        <span class="kw">for </span>(field_type, <span class="kw">_</span>) <span class="kw">in </span><span class="kw-2">&amp;</span>values {
-<a href=#333 id=333 data-nosnippet>333</a>            <span class="kw">for </span>(value_type, value) <span class="kw">in </span><span class="kw-2">&amp;</span>values {
-<a href=#334 id=334 data-nosnippet>334</a>                <span class="kw">let </span>result = write_value(field_type, <span class="prelude-val">None</span>, value, <span class="kw-2">&amp;mut </span>[<span class="number">0</span>; <span class="number">8</span>][..field_type.size()]);
-<a href=#335 id=335 data-nosnippet>335</a>                <span class="macro">assert_eq!</span>(result.is_ok(), field_type == value_type);
-<a href=#336 id=336 data-nosnippet>336</a>            }
-<a href=#337 id=337 data-nosnippet>337</a>        }
-<a href=#338 id=338 data-nosnippet>338</a>    }
-<a href=#339 id=339 data-nosnippet>339</a>
-<a href=#340 id=340 data-nosnippet>340</a>    <span class="attr">#[test]
-<a href=#341 id=341 data-nosnippet>341</a>    </span><span class="kw">fn </span>array_types_must_match() {
-<a href=#342 id=342 data-nosnippet>342</a>        <span class="kw">let </span>mavtype = MavType::Array(Box::new(MavType::UInt8), <span class="number">1</span>);
-<a href=#343 id=343 data-nosnippet>343</a>        <span class="kw">for </span>mavtype <span class="kw">in </span>[mavtype, MavType::CharArray(<span class="number">1</span>)] {
-<a href=#344 id=344 data-nosnippet>344</a>            <span class="macro">assert!</span>(write_value(<span class="kw-2">&amp;</span>mavtype, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="number">1u8</span>].into(), <span class="kw-2">&amp;mut </span>[<span class="number">0</span>]).is_ok());
-<a href=#345 id=345 data-nosnippet>345</a>            <span class="macro">assert!</span>(write_value(<span class="kw-2">&amp;</span>mavtype, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="number">1u16</span>].into(), <span class="kw-2">&amp;mut </span>[<span class="number">0</span>]).is_err());
-<a href=#346 id=346 data-nosnippet>346</a>        }
-<a href=#347 id=347 data-nosnippet>347</a>    }
-<a href=#348 id=348 data-nosnippet>348</a>}
+<a href=#214 id=214 data-nosnippet>214</a>    } <span class="kw">else if let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, value)) = enumeration
+<a href=#215 id=215 data-nosnippet>215</a>        <span class="comment">// A bitmask (an enum with a primitive) defaults to no flags set.
+<a href=#216 id=216 data-nosnippet>216</a>        </span>.filter(|enumeration| enumeration.primitive.is_none())
+<a href=#217 id=217 data-nosnippet>217</a>        .and_then(|enumeration| enumeration.entries.first())
+<a href=#218 id=218 data-nosnippet>218</a>    {
+<a href=#219 id=219 data-nosnippet>219</a>        <span class="kw">for </span>(output, value) <span class="kw">in </span>output.iter_mut().zip(value.to_le_bytes()) {
+<a href=#220 id=220 data-nosnippet>220</a>            <span class="kw-2">*</span>output = value;
+<a href=#221 id=221 data-nosnippet>221</a>        }
+<a href=#222 id=222 data-nosnippet>222</a>    } <span class="kw">else if </span><span class="macro">matches!</span>(mavtype, MavType::UInt8MavlinkVersion) {
+<a href=#223 id=223 data-nosnippet>223</a>        output[<span class="number">0</span>] = dialect_version.unwrap_or(<span class="number">0</span>);
+<a href=#224 id=224 data-nosnippet>224</a>    }
+<a href=#225 id=225 data-nosnippet>225</a>}
+<a href=#226 id=226 data-nosnippet>226</a>
+<a href=#227 id=227 data-nosnippet>227</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>cast_integer(mavtype: <span class="kw-2">&amp;</span>MavType, value: u64) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
+<a href=#228 id=228 data-nosnippet>228</a>    <span class="prelude-val">Some</span>(<span class="kw">match </span>mavtype {
+<a href=#229 id=229 data-nosnippet>229</a>        MavType::UInt8 | MavType::UInt8MavlinkVersion | MavType::Char =&gt; u64::from(value <span class="kw">as </span>u8),
+<a href=#230 id=230 data-nosnippet>230</a>        MavType::UInt16 =&gt; u64::from(value <span class="kw">as </span>u16),
+<a href=#231 id=231 data-nosnippet>231</a>        MavType::UInt32 =&gt; u64::from(value <span class="kw">as </span>u32),
+<a href=#232 id=232 data-nosnippet>232</a>        MavType::UInt64 | MavType::Int64 =&gt; value,
+<a href=#233 id=233 data-nosnippet>233</a>        MavType::Int8 =&gt; value <span class="kw">as </span>i8 <span class="kw">as </span>u64,
+<a href=#234 id=234 data-nosnippet>234</a>        MavType::Int16 =&gt; value <span class="kw">as </span>i16 <span class="kw">as </span>u64,
+<a href=#235 id=235 data-nosnippet>235</a>        MavType::Int32 =&gt; value <span class="kw">as </span>i32 <span class="kw">as </span>u64,
+<a href=#236 id=236 data-nosnippet>236</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">None</span>,
+<a href=#237 id=237 data-nosnippet>237</a>    })
+<a href=#238 id=238 data-nosnippet>238</a>}
+<a href=#239 id=239 data-nosnippet>239</a>
+<a href=#240 id=240 data-nosnippet>240</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>enum_value_fits(mavtype: <span class="kw-2">&amp;</span>MavType, value: u64) -&gt; bool {
+<a href=#241 id=241 data-nosnippet>241</a>    <span class="kw">match </span>mavtype {
+<a href=#242 id=242 data-nosnippet>242</a>        MavType::Int8 =&gt; i8::try_from(value).is_ok(),
+<a href=#243 id=243 data-nosnippet>243</a>        MavType::Int16 =&gt; i16::try_from(value).is_ok(),
+<a href=#244 id=244 data-nosnippet>244</a>        MavType::Int32 =&gt; i32::try_from(value).is_ok(),
+<a href=#245 id=245 data-nosnippet>245</a>        MavType::Int64 =&gt; i64::try_from(value).is_ok(),
+<a href=#246 id=246 data-nosnippet>246</a>        <span class="kw">_ </span>=&gt; cast_integer(mavtype, value) == <span class="prelude-val">Some</span>(value),
+<a href=#247 id=247 data-nosnippet>247</a>    }
+<a href=#248 id=248 data-nosnippet>248</a>}
+<a href=#249 id=249 data-nosnippet>249</a>
+<a href=#250 id=250 data-nosnippet>250</a><span class="kw">fn </span>write_char_array(length: usize, value: <span class="kw-2">&amp;</span>DynamicValue, output: <span class="kw-2">&amp;mut </span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;(), String&gt; {
+<a href=#251 id=251 data-nosnippet>251</a>    <span class="kw">match </span>value {
+<a href=#252 id=252 data-nosnippet>252</a>        DynamicValue::String(value) =&gt; {
+<a href=#253 id=253 data-nosnippet>253</a>            <span class="kw">let </span>value = value.as_bytes();
+<a href=#254 id=254 data-nosnippet>254</a>            <span class="kw">let </span>copied = value.len().min(length);
+<a href=#255 id=255 data-nosnippet>255</a>            output.fill(<span class="number">0</span>);
+<a href=#256 id=256 data-nosnippet>256</a>            output[..copied].copy_from_slice(<span class="kw-2">&amp;</span>value[..copied]);
+<a href=#257 id=257 data-nosnippet>257</a>            <span class="prelude-val">Ok</span>(())
+<a href=#258 id=258 data-nosnippet>258</a>        }
+<a href=#259 id=259 data-nosnippet>259</a>        DynamicValue::Array(values) <span class="kw">if </span>values.len() == length =&gt; {
+<a href=#260 id=260 data-nosnippet>260</a>            <span class="kw">for </span>(value, byte) <span class="kw">in </span>values.iter().zip(output) {
+<a href=#261 id=261 data-nosnippet>261</a>                <span class="kw">let </span>DynamicValue::U8(value) = value <span class="kw">else </span>{
+<a href=#262 id=262 data-nosnippet>262</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="string">"expected u8 character array elements"</span>.to_owned());
+<a href=#263 id=263 data-nosnippet>263</a>                };
+<a href=#264 id=264 data-nosnippet>264</a>                <span class="kw-2">*</span>byte = <span class="kw-2">*</span>value;
+<a href=#265 id=265 data-nosnippet>265</a>            }
+<a href=#266 id=266 data-nosnippet>266</a>            <span class="prelude-val">Ok</span>(())
+<a href=#267 id=267 data-nosnippet>267</a>        }
+<a href=#268 id=268 data-nosnippet>268</a>        DynamicValue::Array(values) =&gt; <span class="prelude-val">Err</span>(<span class="macro">format!</span>(
+<a href=#269 id=269 data-nosnippet>269</a>            <span class="string">"expected a character array of {length} values, got {}"</span>,
+<a href=#270 id=270 data-nosnippet>270</a>            values.len()
+<a href=#271 id=271 data-nosnippet>271</a>        )),
+<a href=#272 id=272 data-nosnippet>272</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="macro">format!</span>(<span class="string">"expected a string or array of {length} bytes"</span>)),
+<a href=#273 id=273 data-nosnippet>273</a>    }
+<a href=#274 id=274 data-nosnippet>274</a>}
+<a href=#275 id=275 data-nosnippet>275</a>
+<a href=#276 id=276 data-nosnippet>276</a><span class="kw">fn </span>integer_value(value: <span class="kw-2">&amp;</span>DynamicValue) -&gt; <span class="prelude-ty">Result</span>&lt;u64, String&gt; {
+<a href=#277 id=277 data-nosnippet>277</a>    <span class="prelude-val">Ok</span>(<span class="kw">match </span>value {
+<a href=#278 id=278 data-nosnippet>278</a>        DynamicValue::U8(value) =&gt; u64::from(<span class="kw-2">*</span>value),
+<a href=#279 id=279 data-nosnippet>279</a>        DynamicValue::U16(value) =&gt; u64::from(<span class="kw-2">*</span>value),
+<a href=#280 id=280 data-nosnippet>280</a>        DynamicValue::U32(value) =&gt; u64::from(<span class="kw-2">*</span>value),
+<a href=#281 id=281 data-nosnippet>281</a>        DynamicValue::U64(value) =&gt; <span class="kw-2">*</span>value,
+<a href=#282 id=282 data-nosnippet>282</a>        DynamicValue::I8(value) =&gt; <span class="kw-2">*</span>value <span class="kw">as </span>u64,
+<a href=#283 id=283 data-nosnippet>283</a>        DynamicValue::I16(value) =&gt; <span class="kw-2">*</span>value <span class="kw">as </span>u64,
+<a href=#284 id=284 data-nosnippet>284</a>        DynamicValue::I32(value) =&gt; <span class="kw-2">*</span>value <span class="kw">as </span>u64,
+<a href=#285 id=285 data-nosnippet>285</a>        DynamicValue::I64(value) =&gt; <span class="kw-2">*</span>value <span class="kw">as </span>u64,
+<a href=#286 id=286 data-nosnippet>286</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="string">"expected an integer or enum name"</span>.to_owned()),
+<a href=#287 id=287 data-nosnippet>287</a>    })
+<a href=#288 id=288 data-nosnippet>288</a>}
+<a href=#289 id=289 data-nosnippet>289</a>
+<a href=#290 id=290 data-nosnippet>290</a><span class="kw">fn </span>parse_enum_value(value: <span class="kw-2">&amp;</span>str, enumeration: <span class="kw-2">&amp;</span>DynamicEnumDefinition) -&gt; <span class="prelude-ty">Result</span>&lt;u64, String&gt; {
+<a href=#291 id=291 data-nosnippet>291</a>    <span class="kw">if </span>enumeration.primitive.is_some() {
+<a href=#292 id=292 data-nosnippet>292</a>        <span class="kw">if </span>value.trim().is_empty() {
+<a href=#293 id=293 data-nosnippet>293</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="number">0</span>);
+<a href=#294 id=294 data-nosnippet>294</a>        }
+<a href=#295 id=295 data-nosnippet>295</a>        value.split(<span class="string">'|'</span>).try_fold(<span class="number">0</span>, |bits, name| {
+<a href=#296 id=296 data-nosnippet>296</a>            <span class="kw">let </span>name = name.trim();
+<a href=#297 id=297 data-nosnippet>297</a>            <span class="kw">let </span>value = <span class="kw">if let </span><span class="prelude-val">Some</span>(hex) = name.strip_prefix(<span class="string">"0x"</span>) {
+<a href=#298 id=298 data-nosnippet>298</a>                u64::from_str_radix(hex, <span class="number">16</span>).map_err(|<span class="kw">_</span>| <span class="macro">format!</span>(<span class="string">"invalid bitmask value {name}"</span>))<span class="question-mark">?
+<a href=#299 id=299 data-nosnippet>299</a>            </span>} <span class="kw">else </span>{
+<a href=#300 id=300 data-nosnippet>300</a>                enum_entry_value(enumeration, name)<span class="question-mark">?
+<a href=#301 id=301 data-nosnippet>301</a>            </span>};
+<a href=#302 id=302 data-nosnippet>302</a>            <span class="prelude-val">Ok</span>(bits | value)
+<a href=#303 id=303 data-nosnippet>303</a>        })
+<a href=#304 id=304 data-nosnippet>304</a>    } <span class="kw">else </span>{
+<a href=#305 id=305 data-nosnippet>305</a>        enum_entry_value(enumeration, value)
+<a href=#306 id=306 data-nosnippet>306</a>    }
+<a href=#307 id=307 data-nosnippet>307</a>}
+<a href=#308 id=308 data-nosnippet>308</a>
+<a href=#309 id=309 data-nosnippet>309</a><span class="kw">fn </span>enum_entry_value(enumeration: <span class="kw-2">&amp;</span>DynamicEnumDefinition, name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;u64, String&gt; {
+<a href=#310 id=310 data-nosnippet>310</a>    enumeration
+<a href=#311 id=311 data-nosnippet>311</a>        .entries
+<a href=#312 id=312 data-nosnippet>312</a>        .iter()
+<a href=#313 id=313 data-nosnippet>313</a>        .find_map(|(entry, value)| (entry == name).then_some(<span class="kw-2">*</span>value))
+<a href=#314 id=314 data-nosnippet>314</a>        .ok_or_else(|| <span class="macro">format!</span>(<span class="string">"unknown entry {name} in enum {}"</span>, enumeration.name))
+<a href=#315 id=315 data-nosnippet>315</a>}
+<a href=#316 id=316 data-nosnippet>316</a>
+<a href=#317 id=317 data-nosnippet>317</a><span class="attr">#[cfg(test)]
+<a href=#318 id=318 data-nosnippet>318</a></span><span class="kw">mod </span>tests {
+<a href=#319 id=319 data-nosnippet>319</a>    <span class="kw">use super</span>::{MavType, write_value};
+<a href=#320 id=320 data-nosnippet>320</a>
+<a href=#321 id=321 data-nosnippet>321</a>    <span class="attr">#[test]
+<a href=#322 id=322 data-nosnippet>322</a>    </span><span class="kw">fn </span>numeric_types_must_match() {
+<a href=#323 id=323 data-nosnippet>323</a>        <span class="kw">let </span>values = [
+<a href=#324 id=324 data-nosnippet>324</a>            (MavType::UInt8, <span class="number">1u8</span>.into()),
+<a href=#325 id=325 data-nosnippet>325</a>            (MavType::UInt16, <span class="number">1u16</span>.into()),
+<a href=#326 id=326 data-nosnippet>326</a>            (MavType::UInt32, <span class="number">1u32</span>.into()),
+<a href=#327 id=327 data-nosnippet>327</a>            (MavType::UInt64, <span class="number">1u64</span>.into()),
+<a href=#328 id=328 data-nosnippet>328</a>            (MavType::Int8, <span class="number">1i8</span>.into()),
+<a href=#329 id=329 data-nosnippet>329</a>            (MavType::Int16, <span class="number">1i16</span>.into()),
+<a href=#330 id=330 data-nosnippet>330</a>            (MavType::Int32, <span class="number">1i32</span>.into()),
+<a href=#331 id=331 data-nosnippet>331</a>            (MavType::Int64, <span class="number">1i64</span>.into()),
+<a href=#332 id=332 data-nosnippet>332</a>            (MavType::Float, <span class="number">1.0f32</span>.into()),
+<a href=#333 id=333 data-nosnippet>333</a>            (MavType::Double, <span class="number">1.0f64</span>.into()),
+<a href=#334 id=334 data-nosnippet>334</a>        ];
+<a href=#335 id=335 data-nosnippet>335</a>        <span class="kw">for </span>(field_type, <span class="kw">_</span>) <span class="kw">in </span><span class="kw-2">&amp;</span>values {
+<a href=#336 id=336 data-nosnippet>336</a>            <span class="kw">for </span>(value_type, value) <span class="kw">in </span><span class="kw-2">&amp;</span>values {
+<a href=#337 id=337 data-nosnippet>337</a>                <span class="kw">let </span>result = write_value(field_type, <span class="prelude-val">None</span>, value, <span class="kw-2">&amp;mut </span>[<span class="number">0</span>; <span class="number">8</span>][..field_type.size()]);
+<a href=#338 id=338 data-nosnippet>338</a>                <span class="macro">assert_eq!</span>(result.is_ok(), field_type == value_type);
+<a href=#339 id=339 data-nosnippet>339</a>            }
+<a href=#340 id=340 data-nosnippet>340</a>        }
+<a href=#341 id=341 data-nosnippet>341</a>    }
+<a href=#342 id=342 data-nosnippet>342</a>
+<a href=#343 id=343 data-nosnippet>343</a>    <span class="attr">#[test]
+<a href=#344 id=344 data-nosnippet>344</a>    </span><span class="kw">fn </span>array_types_must_match() {
+<a href=#345 id=345 data-nosnippet>345</a>        <span class="kw">let </span>mavtype = MavType::Array(Box::new(MavType::UInt8), <span class="number">1</span>);
+<a href=#346 id=346 data-nosnippet>346</a>        <span class="kw">for </span>mavtype <span class="kw">in </span>[mavtype, MavType::CharArray(<span class="number">1</span>)] {
+<a href=#347 id=347 data-nosnippet>347</a>            <span class="macro">assert!</span>(write_value(<span class="kw-2">&amp;</span>mavtype, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="number">1u8</span>].into(), <span class="kw-2">&amp;mut </span>[<span class="number">0</span>]).is_ok());
+<a href=#348 id=348 data-nosnippet>348</a>            <span class="macro">assert!</span>(write_value(<span class="kw-2">&amp;</span>mavtype, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="number">1u16</span>].into(), <span class="kw-2">&amp;mut </span>[<span class="number">0</span>]).is_err());
+<a href=#349 id=349 data-nosnippet>349</a>        }
+<a href=#350 id=350 data-nosnippet>350</a>    }
+<a href=#351 id=351 data-nosnippet>351</a>}
 </code></pre></div></section></main></body></html>
