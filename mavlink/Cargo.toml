@@ -43,6 +43,11 @@ name = "runtime-dialect"
 path = "examples/runtime-dialect/src/main.rs"
 required-features = ["dialect-dynamic", "transport-direct-serial"]
 
+[[example]]
+name = "dump-accepted-frames-rust"
+path = "tests/parity/dump_accepted_frames_rust.rs"
+required-features = ["std", "dialect-all"]
+
 [dependencies]
 mavlink-core = { version="=0.21.0", path = "../mavlink-core", default-features = false }
 mavlink-bindgen = { version = "=0.21.0", path = "../mavlink-bindgen", default-features = false, optional = true }
