@@ -15,6 +15,8 @@ jobs:
 
   linting:
     runs-on: ubuntu-latest
+    env:
+      CLIPPY_ARGS: --all --all-targets --features format-generated-code --features mav2-message-signing --features tokio
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
@@ -22,7 +24,12 @@ jobs:
           components: clippy
       - uses: actions-rs-plus/clippy-check@v2.8.1
         with:
-          args: --all --all-targets --features format-generated-code --features mav2-message-signing --features tokio
+          args: --timings ${{ env.CLIPPY_ARGS }}
+      - uses: ./.github/actions/collect-metrics
+        continue-on-error: true
+        with:
+          kind: clippy
+          config: ${{ env.CLIPPY_ARGS }}
 
   dialect-features:
     runs-on: ubuntu-latest
@@ -39,6 +46,8 @@ jobs:
   internal-tests:
     needs: dialect-features
     runs-on: ubuntu-latest
+    env:
+      TEST_FEATURES: arbitrary,wip-messages,${{ matrix.dialect }}
     strategy:
         fail-fast: false
         matrix:
@@ -50,7 +59,13 @@ jobs:
         with:
           components: rustfmt
       - name: Run internal tests
-        run: cargo test --verbose --features arbitrary,wip-messages,${{ matrix.dialect }} ${{ matrix.signing }} -- --nocapture
+        run: cargo test --timings --verbose --features "$TEST_FEATURES" ${{ matrix.signing }} -- --nocapture
+      - uses: ./.github/actions/collect-metrics
+        continue-on-error: true
+        with:
+          kind: tests
+          variant: ${{ matrix.dialect }}.${{ matrix.signing && 'signed' || 'unsigned' }}
+          config: ${{ env.TEST_FEATURES }} ${{ matrix.signing }}
 
   tokio-signing-tests:
     runs-on: ubuntu-latest
@@ -83,6 +98,8 @@ jobs:
   build:
     needs: [formatting, linting, internal-tests, tokio-signing-tests, mavlink-dump, msrv]
     runs-on: ${{ matrix.os }}
+    env:
+      REPORT_ID: ${{ matrix.report_id || matrix.TARGET }}
     strategy:
       fail-fast: false
       matrix:
@@ -106,6 +123,7 @@ jobs:
           - os: ubuntu-latest
             TARGET: x86_64-unknown-linux-musl
             FLAGS: --features dialect-ardupilotmega,mav2-message-extensions
+            report_id: x86_64-unknown-linux-musl.extensions
 
           - os: ubuntu-latest
             TARGET: thumbv7m-none-eabi
@@ -126,7 +144,14 @@ jobs:
         with:
           use-cross: true
           command: build
-          args: --verbose --release --package=mavlink --target=${{ matrix.TARGET }} ${{ matrix.FLAGS }}
+          args: --timings --verbose --release --package=mavlink --target=${{ matrix.TARGET }} ${{ matrix.FLAGS }}
+      - uses: ./.github/actions/collect-metrics
+        continue-on-error: true
+        with:
+          kind: release
+          variant: ${{ env.REPORT_ID }}
+          config: ${{ matrix.TARGET }} ${{ matrix.FLAGS }}
+          path: target/${{ matrix.TARGET }}/release/libmavlink.rlib
 
   test-embedded-size:
     needs: build
@@ -138,7 +163,14 @@ jobs:
           target: thumbv7em-none-eabihf
       - name: Build
         working-directory: ./mavlink/examples/embedded
-        run: cargo +nightly build --artifact-dir $PWD/../../.. --release -Z unstable-options
+        run: cargo +nightly build --timings --artifact-dir $PWD/../../.. --release -Z unstable-options
+      - uses: ./.github/actions/collect-metrics
+        continue-on-error: true
+        with:
+          kind: firmware
+          config: thumbv7em-none-eabihf release
+          path: mavlink-embedded
+          timings: mavlink/examples/embedded/target/cargo-timings/cargo-timing.html
 
   docs:
     needs: internal-tests
@@ -149,7 +181,13 @@ jobs:
       with:
         components: rustfmt
     - name: Build docs
-      run: RUSTDOCFLAGS=--cfg=docsrs cargo doc --no-deps --all-features
+      run: RUSTDOCFLAGS=--cfg=docsrs cargo doc --timings --no-deps --all-features
+    - uses: ./.github/actions/collect-metrics
+      continue-on-error: true
+      with:
+        kind: docs
+        config: --no-deps --all-features --cfg=docsrs
+        path: target/doc
     - name: Deploy
       uses: peaceiris/actions-gh-pages@v4
       if: ${{ github.ref == 'refs/heads/master' }}
