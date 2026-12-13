@@ -35,7 +35,7 @@ Add the crate:
 
 ```toml
 [dependencies]
-mavlink = "0.21"
+mavlink = "0.21.0"
 ```
 
 Simple code example:
