@@ -90,7 +90,6 @@ dialect-standard = []
 dialect-stemstudios = []
 dialect-storm32 = []
 dialect-test = []
-dialect-ualberta = []
 dialect-uavionix = []
 
 dialect-dynamic = ["std", "dep:mavlink-bindgen"]
@@ -151,7 +150,6 @@ features = [
     "dialect-stemstudios",
     "dialect-storm32",
     "dialect-test",
-    "dialect-ualberta",
     "dialect-uavionix",
 ]
 

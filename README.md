@@ -139,7 +139,6 @@ Dialects:
 - `dialect-stemstudios`
 - `dialect-storm32`
 - `dialect-test`
-- `dialect-ualberta`
 - `dialect-uavionix`
 
 Note that `std` and `embedded` features are mutually exclusive.

@@ -44,7 +44,6 @@
 //! - `dialect-stemstudios`
 //! - `dialect-storm32`
 //! - `dialect-test`
-//! - `dialect-ualberta`
 //! - `dialect-uavionix`
 //!
 //! [feature flags]: https://doc.rust-lang.org/cargo/reference/manifest.html#the-features-section
