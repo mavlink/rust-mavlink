@@ -50,11 +50,11 @@ mod helper_tests {
             MavAutopilot::from_raw(3),
             MavAutopilot::MAV_AUTOPILOT_ARDUPILOTMEGA
         );
-        // MavAutopilot defines 0..=20.
+        // MavAutopilot defines 0..=22.
         for raw in 0..=255 {
             let autopilot = MavAutopilot::from_raw(raw);
             assert_eq!(autopilot.to_raw(), raw);
-            assert_eq!(matches!(autopilot, MavAutopilot::Unknown(_)), raw > 20);
+            assert_eq!(matches!(autopilot, MavAutopilot::Unknown(_)), raw > 22);
         }
     }
 

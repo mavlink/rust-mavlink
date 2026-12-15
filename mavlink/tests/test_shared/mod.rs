@@ -295,13 +295,6 @@ macro_rules! for_all_dialects {
             $function::<MavMessage, _>(MavMessage::all_ids(), $($args), *);
         }
 
-        #[cfg(feature = "dialect-ualberta")]
-        {
-            use ::mavlink::dialects::ualberta::MavMessage;
-
-            $function::<MavMessage, _>(MavMessage::all_ids(), $($args), *);
-        }
-
         #[cfg(feature = "dialect-uavionix")]
         {
             use ::mavlink::dialects::uavionix::MavMessage;

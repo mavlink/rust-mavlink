@@ -19,7 +19,6 @@
 //! - dialect-stemstudios
 //! - dialect-storm32
 //! - dialect-test
-//! - dialect-ualberta
 //! - dialect-uavionix
 
 /// Git SHA of the MAVLink definitions used to generate the bindings, when available.
