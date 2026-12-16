@@ -60,7 +60,7 @@ The output dir will contain a `mod.rs` file with each dialect in its own file lo
 Add to your Cargo.toml:
 
 ```toml
-mavlink-bindgen = "0.13.1"
+mavlink-bindgen = "0.21.0"
 ```
 
 Add a `build/main.rs` or `build.rs` to your project if it does not already exist. Then add the following to the `main` function to generate the code:

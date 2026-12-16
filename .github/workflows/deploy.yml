@@ -5,38 +5,67 @@ on:
     tags:
       - '[0-9]+.[0-9]+.[0-9]+'
 
+permissions:
+  contents: write
+
 jobs:
   deploy:
+    if: github.event.created
     runs-on: ubuntu-latest
+    env:
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
-    - uses: actions/checkout@v7
-      with:
-        fetch-depth: 0
-        ref: ${{ github.event.repository.default_branch }}
-    - uses: actions-rs/toolchain@v1.0.7
-      with:
-        toolchain: stable
-        override: true
-    - name: Build
-      run: cargo build
-    - name: Extract version from tag
-      id: get_version
-      run: echo "::set-output name=version::${GITHUB_REF/refs\/tags\//}"
-    - name: Commit version changes
-      run: |
-        git config --global user.name 'github-actions[bot]'
-        git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
-    - name: Set and publish workspace crates
-      env:
-        CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO }}
-      run: |
-        cargo install cargo-workspaces
-        cargo workspaces version custom ${{ steps.get_version.outputs.version }} \
-          --exact --yes --no-git-tag --no-git-push \
-          -m "Commit new release ${{ steps.get_version.outputs.version }}" --force "mavlink-*"
-        cargo publish -p mavlink-core --no-verify
-        cargo publish -p mavlink-bindgen --no-verify
-        cargo publish -p mavlink --no-verify
-    - name: Push commit
-      run: |
-        git push origin ${{ github.event.repository.default_branch }}
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Prepare release commit
+        run: |
+          version="$GITHUB_REF_NAME"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a release tag in X.Y.Z format."
+            exit 1
+          fi
+          if [[ "$(git rev-parse HEAD)" != "$(git rev-parse "refs/remotes/origin/$DEFAULT_BRANCH")" ]]; then
+            echo "::error::The release tag must point to the tip of $DEFAULT_BRANCH."
+            exit 1
+          fi
+
+          cargo install cargo-workspaces --locked --version 0.4.2
+          cargo workspaces version custom "$version" --exact --yes --force '*' --no-git-commit
+          sed -i -E "s/^mavlink = \"[0-9.]+\"$/mavlink = \"$version\"/" README.md
+          sed -i -E "s/^mavlink-bindgen = \"[0-9.]+\"$/mavlink-bindgen = \"$version\"/" mavlink-bindgen/README.md
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -am "Release $version"
+
+      - name: Verify workspace packages
+        run: |
+          # Cargo's dry run only warns when a version already exists.
+          planned=$(cargo workspaces plan)
+          unpublished=$(cargo workspaces plan --skip-published)
+          if [[ "$planned" != "$unpublished" ]]; then
+            echo "::error::Version $GITHUB_REF_NAME is already published for at least one workspace crate."
+            exit 1
+          fi
+          cargo publish --workspace --dry-run
+
+      - name: Push release commit and update tag
+        run: |
+          branch="refs/heads/$DEFAULT_BRANCH"
+          base=$(git rev-parse HEAD^)
+          tag=$(git rev-parse "$GITHUB_REF")
+          # Advance both refs together, only if they still point where checkout found them.
+          git push --atomic \
+            --force-with-lease="$branch:$base" \
+            --force-with-lease="$GITHUB_REF:$tag" \
+            origin "HEAD:$branch" "HEAD:$GITHUB_REF"
+
+      - name: Publish workspace crates
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO }}
+        run: cargo publish --workspace
