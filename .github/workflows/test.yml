@@ -70,6 +70,30 @@ jobs:
       - name: Build mavlink-dump
         run: cargo build --verbose --example mavlink-dump
 
+  c-parser-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: mavlink/c_library_v2
+          ref: 5d300c8f6028f271ef5753c1298f3712f1828312
+          path: c_library_v2
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build C frame dumper
+        run: cc -std=c99 -Wall -Wextra -Wno-address-of-packed-member -I c_library_v2 mavlink/tests/parity/dump_accepted_frames_c.c -o /tmp/dump_accepted_frames_c
+      - name: Compare accepted frames
+        run: |
+          compare() {
+            local capture="$1"
+            shift
+            /tmp/dump_accepted_frames_c "$capture" > /tmp/mavlink-c-frames
+            cargo run --quiet -p mavlink --example dump-accepted-frames-rust --no-default-features --features std,dialect-all,wip-messages -- "$capture" > /tmp/mavlink-rust-frames
+            python3 mavlink/tests/parity/assert_c_frames_in_rust.py /tmp/mavlink-c-frames /tmp/mavlink-rust-frames "$@"
+          }
+          compare mavlink/tests/parity/real_mavlink_stream.bin
+          compare mavlink/tests/log.raw --exact-count 1426
+
   msrv:
     runs-on: ubuntu-latest
     strategy:
@@ -81,7 +105,7 @@ jobs:
       - run: cargo hack --no-dev-deps --rust-version check --package mavlink ${{ matrix.features }}
 
   build:
-    needs: [formatting, linting, internal-tests, tokio-signing-tests, mavlink-dump, msrv]
+    needs: [formatting, linting, internal-tests, tokio-signing-tests, mavlink-dump, c-parser-parity, msrv]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
