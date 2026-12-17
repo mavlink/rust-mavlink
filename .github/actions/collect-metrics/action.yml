@@ -1,0 +1,37 @@
+name: Collect Cargo metrics
+description: Save a small record from the preceding Cargo invocation
+inputs:
+  kind:
+    description: Report section
+    required: true
+  config:
+    description: Build configuration to match against the base revision
+    required: true
+  variant:
+    description: Matrix configuration identifier
+    default: ''
+  path:
+    description: Optional build artifact to measure
+    default: ''
+  timings:
+    description: Cargo timing report path
+    default: target/cargo-timings/cargo-timing.html
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+        CONFIG: ${{ inputs.config }}
+        VARIANT: ${{ inputs.variant }}
+        ARTIFACT: ${{ inputs.path }}
+        TIMINGS: ${{ inputs.timings }}
+      run: |
+        python scripts/collector.py "$KIND" --variant "$VARIANT" --config "$CONFIG" \
+          --timings "$TIMINGS" --path "$ARTIFACT" --output "$RUNNER_TEMP/record.json"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ci-metrics-${{ inputs.kind }}${{ inputs.variant && format('-{0}', inputs.variant) || '' }}
+        path: ${{ runner.temp }}/record.json
+        if-no-files-found: ignore
+        overwrite: true
