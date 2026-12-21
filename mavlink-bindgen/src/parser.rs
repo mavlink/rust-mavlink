@@ -1867,8 +1867,7 @@ pub fn parse_profile(
     let mut param_default: Option<f32> = None;
     let mut lifecycle: Option<MavLifecycle> = None;
 
-    let mut xml_filter = MavXmlFilter::default();
-    let mut events: Vec<Result<Event, quick_xml::Error>> = Vec::new();
+    let mut is_in_extension = false;
     let xml = std::fs::read_to_string(&in_path).map_err(|e| {
         BindGenError::CouldNotReadDefinitionFile {
             source: e,
@@ -1880,20 +1879,21 @@ pub fn parse_profile(
     reader.config_mut().expand_empty_elements = true;
 
     loop {
-        match reader.read_event() {
-            Ok(Event::Eof) => {
-                events.push(Ok(Event::Eof));
-                break;
-            }
-            Ok(event) => events.push(Ok(event.into_owned())),
-            Err(why) => events.push(Err(why)),
+        let event = reader.read_event().expect("Failed to parse XML");
+        if matches!(event, Event::Eof) {
+            break;
         }
-    }
-    xml_filter.filter(&mut events);
-    let mut is_in_extension = false;
-    for e in events {
-        match e {
-            Ok(Event::Start(bytes)) => {
+
+        // <extensions/> marks the rest of the message, not a nested block.
+        #[cfg(not(feature = "mav2-message-extensions"))]
+        if is_in_extension
+            && !matches!(&event, Event::End(end) if end.name().as_ref() == b"message")
+        {
+            continue;
+        }
+
+        match event {
+            Event::Start(bytes) => {
                 let Some(id) = identify_element(bytes.name().into_inner()) else {
                     panic!(
                         "unexpected element {:?}",
@@ -1910,6 +1910,8 @@ pub fn parse_profile(
                 match id {
                     MavXmlElement::Extensions => {
                         is_in_extension = true;
+                        #[cfg(not(feature = "mav2-message-extensions"))]
+                        continue;
                     }
                     MavXmlElement::Message => {
                         message = MavMessage::default();
@@ -2162,7 +2164,7 @@ pub fn parse_profile(
                     }
                 }
             }
-            Ok(Event::Text(bytes)) => {
+            Event::Text(bytes) => {
                 let s = String::from_utf8_lossy(&bytes);
 
                 use self::MavXmlElement::*;
@@ -2184,7 +2186,7 @@ pub fn parse_profile(
                     }
                 }
             }
-            Ok(Event::GeneralRef(bytes)) => {
+            Event::GeneralRef(bytes) => {
                 let entity = String::from_utf8_lossy(&bytes);
                 let decoded = resolve_xml_entity(&entity)
                     .map(str::to_owned)
@@ -2192,7 +2194,7 @@ pub fn parse_profile(
 
                 text = Some(text.map(|t| t + &decoded).unwrap_or(decoded));
             }
-            Ok(Event::End(_)) => {
+            Event::End(_) => {
                 match stack.last() {
                     Some(&MavXmlElement::Field) => {
                         field.description = text.map(|t| t.replace('\n', " "));
@@ -2323,10 +2325,6 @@ pub fn parse_profile(
                 stack.pop();
                 // println!("{}-{}", indent(depth), name);
             }
-            Err(e) => {
-                eprintln!("Error: {e}");
-                break;
-            }
             _ => {}
         }
     }
@@ -2386,135 +2384,6 @@ pub fn extra_crc(msg: &MavMessage) -> u8 {
 
     let crcval = crc.get_crc();
     ((crcval & 0xFF) ^ (crcval >> 8)) as u8
-}
-
-#[cfg(not(feature = "mav2-message-extensions"))]
-struct ExtensionFilter {
-    pub is_in: bool,
-}
-
-struct MessageFilter {
-    pub is_in: bool,
-    pub messages: Vec<String>,
-}
-
-impl MessageFilter {
-    pub fn new() -> Self {
-        Self {
-            is_in: false,
-            messages: vec![],
-        }
-    }
-}
-
-struct MavXmlFilter {
-    #[cfg(not(feature = "mav2-message-extensions"))]
-    extension_filter: ExtensionFilter,
-    message_filter: MessageFilter,
-}
-
-impl Default for MavXmlFilter {
-    fn default() -> Self {
-        Self {
-            #[cfg(not(feature = "mav2-message-extensions"))]
-            extension_filter: ExtensionFilter { is_in: false },
-            message_filter: MessageFilter::new(),
-        }
-    }
-}
-
-impl MavXmlFilter {
-    pub fn filter(&mut self, elements: &mut Vec<Result<Event, quick_xml::Error>>) {
-        elements.retain(|x| self.filter_extension(x) && self.filter_messages(x));
-    }
-
-    #[cfg(feature = "mav2-message-extensions")]
-    pub fn filter_extension(&mut self, _element: &Result<Event, quick_xml::Error>) -> bool {
-        true
-    }
-
-    /// Ignore extension fields
-    #[cfg(not(feature = "mav2-message-extensions"))]
-    pub fn filter_extension(&mut self, element: &Result<Event, quick_xml::Error>) -> bool {
-        match element {
-            Ok(content) => {
-                match content {
-                    Event::Start(bytes) | Event::Empty(bytes) => {
-                        let Some(id) = identify_element(bytes.name().into_inner()) else {
-                            panic!(
-                                "unexpected element {:?}",
-                                String::from_utf8_lossy(bytes.name().into_inner())
-                            );
-                        };
-                        if id == MavXmlElement::Extensions {
-                            self.extension_filter.is_in = true;
-                        }
-                    }
-                    Event::End(bytes) => {
-                        let Some(id) = identify_element(bytes.name().into_inner()) else {
-                            panic!(
-                                "unexpected element {:?}",
-                                String::from_utf8_lossy(bytes.name().into_inner())
-                            );
-                        };
-
-                        if id == MavXmlElement::Message {
-                            self.extension_filter.is_in = false;
-                        }
-                    }
-                    _ => {}
-                }
-                !self.extension_filter.is_in
-            }
-            Err(error) => panic!("Failed to filter XML: {error}"),
-        }
-    }
-
-    /// Filters messages by their name
-    pub fn filter_messages(&mut self, element: &Result<Event, quick_xml::Error>) -> bool {
-        match element {
-            Ok(content) => {
-                match content {
-                    Event::Start(bytes) | Event::Empty(bytes) => {
-                        let Some(id) = identify_element(bytes.name().into_inner()) else {
-                            panic!(
-                                "unexpected element {:?}",
-                                String::from_utf8_lossy(bytes.name().into_inner())
-                            );
-                        };
-                        if id == MavXmlElement::Message {
-                            for attr in bytes.attributes() {
-                                let attr = attr.unwrap();
-                                if attr.key.into_inner() == b"name" {
-                                    let value = String::from_utf8_lossy(&attr.value).into_owned();
-                                    if self.message_filter.messages.contains(&value) {
-                                        self.message_filter.is_in = true;
-                                        return false;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Event::End(bytes) => {
-                        let Some(id) = identify_element(bytes.name().into_inner()) else {
-                            panic!(
-                                "unexpected element {:?}",
-                                String::from_utf8_lossy(bytes.name().into_inner())
-                            );
-                        };
-
-                        if id == MavXmlElement::Message && self.message_filter.is_in {
-                            self.message_filter.is_in = false;
-                            return false;
-                        }
-                    }
-                    _ => {}
-                }
-                !self.message_filter.is_in
-            }
-            Err(error) => panic!("Failed to filter XML: {error}"),
-        }
-    }
 }
 
 #[inline(always)]
