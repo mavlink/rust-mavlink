@@ -1,4 +1,5 @@
 pub use crate::error::BindGenError;
+use std::collections::{BTreeSet, HashSet};
 use std::fs::{File, read_dir};
 use std::io::{self, BufWriter};
 use std::ops::Deref;
@@ -15,6 +16,8 @@ pub struct GeneratedBinding {
     pub module_name: String,
     pub mavlink_xml: PathBuf,
     pub rust_module: PathBuf,
+    /// The root XML definition and all files it includes, directly or transitively.
+    pub xml_dependencies: HashSet<PathBuf>,
 }
 
 #[derive(Debug)]
@@ -173,12 +176,14 @@ fn generate_single_file<P1: AsRef<Path>, P2: AsRef<Path>>(
     })?);
 
     // codegen
-    parser::generate(definitions_dir, &definition_filename, &mut outf)?;
+    let xml_dependencies =
+        parser::generate_with_dependencies(definitions_dir, &definition_filename, &mut outf)?;
 
     Ok(GeneratedBinding {
         module_name,
         mavlink_xml: source_file.to_owned(),
         rust_module: dest_path,
+        xml_dependencies,
     })
 }
 
@@ -208,11 +213,13 @@ pub fn format_generated_code(result: &GeneratedBindings) {
 
 /// Prints definitions for cargo that describe which files the generated code depends on, indicating when it has to be regenerated.
 pub fn emit_cargo_build_messages(result: &GeneratedBindings) {
-    for binding in &result.bindings {
-        // Re-run build if definition file changes
-        println!(
-            "cargo:rerun-if-changed={}",
-            binding.mavlink_xml.to_string_lossy()
-        );
+    let dependencies: BTreeSet<_> = result
+        .bindings
+        .iter()
+        .flat_map(|binding| &binding.xml_dependencies)
+        .collect();
+
+    for path in dependencies {
+        println!("cargo:rerun-if-changed={}", path.display());
     }
 }

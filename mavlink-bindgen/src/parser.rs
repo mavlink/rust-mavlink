@@ -2438,7 +2438,15 @@ pub fn generate<W: Write>(
     definition_file: &Path,
     output_rust: &mut W,
 ) -> Result<(), BindGenError> {
-    let mut parsed_files: HashSet<PathBuf> = HashSet::new();
+    generate_with_dependencies(definitions_dir, definition_file, output_rust).map(drop)
+}
+
+pub(crate) fn generate_with_dependencies<W: Write>(
+    definitions_dir: &Path,
+    definition_file: &Path,
+    output_rust: &mut W,
+) -> Result<HashSet<PathBuf>, BindGenError> {
+    let mut parsed_files = HashSet::new();
     let profile = parse_profile(definitions_dir, definition_file, &mut parsed_files)?;
 
     let dialect_name = util::to_dialect_name(definition_file);
@@ -2447,7 +2455,7 @@ pub fn generate<W: Write>(
     let rust_tokens = profile.emit_rust(&dialect_name);
     writeln!(output_rust, "{rust_tokens}").unwrap();
 
-    Ok(())
+    Ok(parsed_files)
 }
 
 /// CRC operates over names of the message and names of its fields
