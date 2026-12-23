@@ -35,38 +35,19 @@ pub struct CharArray<const N: usize> {
         serde(serialize_with = "nulstr::serialize::<_, N>",)
     )]
     data: [u8; N],
-
-    #[cfg_attr(feature = "serde", serde(skip))]
-    str_len: usize,
 }
 
 impl<const N: usize> CharArray<N> {
     pub const fn new(data: [u8; N]) -> Self {
-        // Note: The generated code uses this in const contexts, so this is a const fn
-        // and so we can't use iterators or other fancy stuff unfortunately.
-        let mut first_null = N;
-        let mut i = 0;
-        loop {
-            if i >= N {
-                break;
-            }
-            if data[i] == 0 {
-                first_null = i;
-                break;
-            }
-            i += 1;
-        }
-        Self {
-            data,
-            str_len: first_null,
-        }
+        Self { data }
     }
 
     /// Get the string representation of the char array.
     /// Returns the string stopping at the first null byte and if the string is not valid utf8
     /// the returned string will be empty.
     pub fn to_str(&self) -> Result<&str, core::str::Utf8Error> {
-        core::str::from_utf8(&self.data[..self.str_len])
+        let len = self.data.iter().position(|&b| b == 0).unwrap_or(N);
+        core::str::from_utf8(&self.data[..len])
     }
 }
 
@@ -178,5 +159,15 @@ mod tests {
         let ca: CharArray<10> = "abc".into();
         assert_eq!(ca.len(), 10);
         assert_eq!(ca.to_str().unwrap(), "abc");
+    }
+
+    #[test]
+    fn char_array_to_str_reflects_writes_to_bytes() {
+        let mut ca: CharArray<10> = "abc".into();
+        ca[..6].copy_from_slice(b"abcdef");
+        assert_eq!(ca.to_str().unwrap(), "abcdef");
+
+        ca[2] = 0;
+        assert_eq!(ca.to_str().unwrap(), "ab");
     }
 }
