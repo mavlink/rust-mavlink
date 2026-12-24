@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 SCHEMA = 3
-KINDS = ("clippy", "docs", "release", "tests", "firmware")
+KINDS = ("clippy", "docs", "release", "firmware")
 
 
 def output(*command):
@@ -23,9 +23,11 @@ def cargo_timing(path):
     report = path.read_text(encoding="utf-8")
     elapsed = re.search(r"<td>Total time:</td>\s*<td>([0-9]+(?:\.[0-9]+)?)s(?: \([^<]*\))?</td>", report)
     compiler = re.search(r"<td>rustc:</td>\s*<td>(rustc [^<]+)", report)
-    if not elapsed or not compiler:
+    if not elapsed and not compiler:
         raise ValueError(f"unrecognized Cargo timing report: {path}")
-    return round(float(elapsed[1]) * 1000), compiler[1].strip()
+    # The compiler still identifies comparable artifacts if only the time is missing.
+    return (round(float(elapsed[1]) * 1000) if elapsed else None,
+            compiler[1].strip() if compiler else "")
 
 
 def firmware_metrics(path):
@@ -53,11 +55,27 @@ def firmware_metrics(path):
             "flash_bytes": flash_end - flash_start, "ram_bytes": ram}
 
 
+def generated_size(path):
+    # Follow this rlib's dep-info, not stale OUT_DIRs. Cargo uses either
+    # build/mavlink-<hash> or build/mavlink/<hash>; cross can remap the root.
+    deps = path.with_suffix(".d").read_text(encoding="utf-8")
+    match = re.search(r"/(build/mavlink[-/][0-9a-f]+/out)/common\.rs(?=\s|$)", deps)
+    if not match:
+        raise ValueError("missing generated common bindings in Cargo dep-info")
+    out = path.parent / match[1]
+    return sum((out / name).stat().st_size for name in ("common.rs", "mod.rs"))
+
+
 def artifact_metrics(kind, path):
     if kind == "docs" and path.is_dir():
         return {"doc_bytes": sum(file.stat().st_size for file in path.rglob("*") if file.is_file())}
     if kind == "release" and path.is_file():
-        return {"rlib_bytes": path.stat().st_size}
+        metrics = {"rlib_bytes": path.stat().st_size}
+        try:
+            metrics["generated_bytes"] = generated_size(path)
+        except (OSError, ValueError) as error:
+            print(f"Generated code size unavailable: {error}", file=sys.stderr)
+        return metrics
     if kind == "firmware":
         return firmware_metrics(path)
     raise ValueError(f"missing {kind} artifact: {path}")
@@ -67,7 +85,9 @@ def write_record(args):
     metrics = {}
     toolchain = ""
     try:
-        metrics["cargo_ms"], toolchain = cargo_timing(args.timings)
+        elapsed, toolchain = cargo_timing(args.timings)
+        if elapsed is not None:
+            metrics["cargo_ms"] = elapsed
     except (OSError, ValueError) as error:
         print(f"Timing unavailable: {error}", file=sys.stderr)
     if args.path:
@@ -80,8 +100,11 @@ def write_record(args):
         "revision": output("git", "rev-parse", "HEAD"),
         "attempt": int(os.getenv("GITHUB_RUN_ATTEMPT", "1")),
         "kind": args.kind,
-        "variant": args.variant.removeprefix("dialect-") if args.kind == "tests" else args.variant,
+        "variant": args.variant,
         "config": args.config,
+        # Older runs fetched the definitions submodule during compilation. Only
+        # timings, not output sizes, depend on this setup and runner parallelism.
+        "timing_config": f"submodules-ready;cpus={os.cpu_count()}",
         "platform": [os.getenv("RUNNER_OS", sys.platform), os.getenv("RUNNER_ARCH", ""), os.getenv("ImageOS", "")],
         "toolchain": toolchain,
         "metrics": metrics,

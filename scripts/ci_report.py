@@ -4,22 +4,33 @@ import re
 
 RUN_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+", re.ASCII)
 
+SECTIONS = {
+    "Workspace checks (all features, all dialects)": (("clippy", ""), ("docs", "")),
+    "Release builds (all compatible features, `common` dialect only)": (("release", "std"), ("release", "embedded")),
+    "Embedded example (all compatible features, `common` dialect only)": (("firmware", ""),),
+}
+
 METRICS = {
     "clippy": {"cargo_ms": "Clippy check time"},
     "docs": {"cargo_ms": "Documentation build time", "doc_bytes": "Documentation output size"},
-    "release": {"cargo_ms": "Release build time", "rlib_bytes": "Library artifact size (.rlib)"},
-    "tests": {"cargo_ms": "Test compilation time"},
+    "release": {
+        "cargo_ms": "Build time",
+        "rlib_bytes": "Library size",
+        "generated_bytes": "Generated code size",
+    },
     "firmware": {
-        "cargo_ms": "Embedded example build time",
-        "text_bytes": "Firmware code (.text)",
-        "rodata_bytes": "Firmware constants (.rodata)",
+        "cargo_ms": "Build time",
+        "text_bytes": "Firmware code (`.text`)",
+        "rodata_bytes": "Firmware constants (`.rodata`)",
         "flash_bytes": "Firmware flash image span",
         "ram_bytes": "Firmware static RAM",
     },
 }
 
 
-def comparable(base, pr):
+def comparable(base, pr, metric):
+    if metric == "cargo_ms" and base.get("timing_config") != pr.get("timing_config"):
+        return False
     return bool(base.get("toolchain") and base.get("config") and base.get("platform")) and all(
         base.get(key) == pr.get(key) for key in ("platform", "toolchain", "config")
     )
@@ -37,10 +48,12 @@ def value_text(metric, value):
     return f"{value / 1024**2:,.2f} MiB"
 
 
-def metric_row(label, metric, base, pr):
+def metric_row(label, metric, base, pr, *, compare=True):
     before, after = value_text(metric, base), value_text(metric, pr)
     if base is None or pr is None:
         return f"| {label} | {before} | {after} | - | - |"
+    if not compare:
+        return f"| {label} | {before} | {after} | n/c | n/c |"
     diff = pr - base
     sign = "+" if diff > 0 else "-" if diff < 0 else ""
     if base:
@@ -59,40 +72,20 @@ def render(base, pr, *, base_sha, revision, url, report_url):
     lines = ["## CI performance report", "",
              f"Base: `{base_sha[:12]}`, tested revision: `{revision[:12]}` | "
              f"[CI run]({url}) | [Full report and raw records]({report_url})", "",
-             "Times are from Cargo's `--timings` report (rounded to 0.1 s). Dialect rows measure test "
-             "compilation with CI's default features plus the selected dialect, excluding test execution. "
-             "`-` means a measurement or matching baseline is unavailable.", ""]
-    sections = {"Workspace checks": [], "Release builds": []}
-    dialects = {}
+             "Times are from Cargo's `--timings` report (rounded to 0.1 s) and may vary with runner load. "
+             "`-` means missing data; `n/c` means the measurements aren't comparable.", ""]
     before = {(row["kind"], row["variant"]): row for row in base}
     after = {(row["kind"], row["variant"]): row for row in pr}
-    for kind, variant in sorted(before.keys() | after.keys()):
-        old, new = before.get((kind, variant), {}), after.get((kind, variant), {})
-        section = sections["Workspace checks"]
-        prefix = suffix = ""
-        if kind == "release":
-            section = sections["Release builds"]
-            prefix = f"{variant}: "
-        elif kind == "tests":
-            dialect, signing = variant.split(".")
-            section = dialects.setdefault(dialect, [])
-            suffix = " (signing feature on)" if signing == "signed" else " (signing feature off)"
-        elif kind == "firmware":
-            section = dialects.setdefault("common", [])
-        for metric, label in METRICS[kind].items():
-            value = old.get("metrics", {}).get(metric)
-            if old and new and not comparable(old, new):
-                value = None
-            section.append(metric_row(prefix + label + suffix, metric, value, new.get("metrics", {}).get(metric)))
-
     columns = ["| Metric | Base | PR | Difference | Change |", "|---|---:|---:|---:|---:|"]
-    for heading, rows in sections.items():
-        if rows:
-            lines.extend([f"### {heading}", "", *columns, *rows, ""])
-    if dialects:
-        lines.extend(["### Dialects", ""])
-    for dialect in sorted(dialects, key=lambda name: (name != "common", name)):
-        lines.extend(["<details open>" if dialect == "common" else "<details>",
-                      f"<summary><strong>{dialect}</strong></summary>", "",
-                      *columns, *dialects[dialect], "", "</details>", ""])
+    for heading, builds in SECTIONS.items():
+        lines.extend([f"### {heading}", "", *columns])
+        for kind, variant in builds:
+            old, new = before.get((kind, variant), {}), after.get((kind, variant), {})
+            suffix = f" (`{variant}`)" if variant else ""
+            for metric, label in METRICS[kind].items():
+                previous = old.get("metrics", {}).get(metric)
+                current = new.get("metrics", {}).get(metric)
+                lines.append(metric_row(label + suffix, metric, previous, current,
+                                        compare=comparable(old, new, metric)))
+        lines.append("")
     return "\n".join(lines)

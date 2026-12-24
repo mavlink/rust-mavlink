@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zipfile import BadZipFile, ZipFile
 
-from ci_report import METRICS, render
+from ci_report import METRICS, SECTIONS, render
 from collector import KINDS, SCHEMA
 
 
@@ -19,6 +19,10 @@ WORKFLOW = ".github/workflows/test.yml"
 MARKER = "<!-- mavlink-performance-report:1 -->"
 STAMP = re.compile(re.escape(MARKER) + r"\n<!-- run:(\d+) attempt:(\d+) -->")
 RECORD_LIMIT = 32_768
+ARTIFACTS = {
+    f"ci-metrics-{kind}" + (f"-{variant}" if variant else ""): (kind, variant)
+    for builds in SECTIONS.values() for kind, variant in builds
+}
 SHA = re.compile(r"[a-f0-9]{40}")
 
 
@@ -78,8 +82,9 @@ def valid_artifact(data, revision):
     kind, variant = data.get("kind"), data.get("variant")
     if kind not in KINDS or not isinstance(variant, str):
         return False
-    pattern = {"release": r"[\w.-]{1,100}", "tests": r"[a-z0-9_]{1,64}\.(signed|unsigned)"}.get(kind, "")
-    if not re.fullmatch(pattern, variant, re.ASCII):
+    if (kind, variant) not in ARTIFACTS.values():
+        return False
+    if not isinstance(data.get("timing_config", ""), str):
         return False
     if not all(isinstance(data.get(key), str) for key in ("toolchain", "config")):
         return False
@@ -96,7 +101,7 @@ def collect_run(api, run, revision):
     path = f"/actions/runs/{int(run['id'])}"
     records = {}
     artifacts = [a for a in api.pages(f"{path}/artifacts", "artifacts")
-                 if a["name"].startswith("ci-metrics-") and not a["expired"]]
+                 if a["name"] in ARTIFACTS and not a["expired"]]
     if len(artifacts) > 256:
         raise ValueError("too many CI records")
     for artifact in artifacts:
@@ -107,6 +112,8 @@ def collect_run(api, run, revision):
         if type(attempt) is not int or not 1 <= attempt <= run["run_attempt"]:
             continue
         key = row["kind"], row["variant"]
+        if key != ARTIFACTS[artifact["name"]]:
+            continue
         if key in records:
             raise ValueError(f"duplicate CI record: {key}")
         records[key] = row
