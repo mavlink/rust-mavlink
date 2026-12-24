@@ -48,6 +48,8 @@
 //! - When an error other than `std::io::ErrorKind::Interrupted` occurs on the
 //!   underlying writer, the function returns [`MessageWriteError::Io`]
 //! - When attempting to serialize a message with an ID over 255 with MAVLink 1 a [`MessageWriteError::MAVLink2Only`] is returned
+//! - When attempting to serialize a MAVLink 1 message with a system ID over 255, the function returns
+//!   [`MessageWriteError::Encode`] containing [`EncoderError::InvalidMAVLink1SystemId`]
 //!
 #![cfg_attr(not(feature = "std"), no_std)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
@@ -1580,6 +1582,12 @@ pub fn write_v1_msg<M: Message, W: Write>(
     if data.message_id() > u8::MAX.into() {
         return Err(MessageWriteError::MAVLink2Only);
     }
+    if header.system_id > u8::MAX as u32 {
+        return Err(EncoderError::InvalidMAVLink1SystemId {
+            id: header.system_id,
+        }
+        .into());
+    }
     let mut message_raw = MAVLinkV1MessageRaw::new();
     message_raw.serialize_message(header, data);
 
@@ -1605,6 +1613,12 @@ pub async fn write_v1_msg_async<M: Message, W: AsyncWrite + Unpin>(
     if data.message_id() > u8::MAX.into() {
         return Err(MessageWriteError::MAVLink2Only);
     }
+    if header.system_id > u8::MAX as u32 {
+        return Err(EncoderError::InvalidMAVLink1SystemId {
+            id: header.system_id,
+        }
+        .into());
+    }
     let mut message_raw = MAVLinkV1MessageRaw::new();
     message_raw.serialize_message(header, data);
 
@@ -1628,6 +1642,12 @@ pub async fn write_v1_msg_async<M: Message>(
 ) -> Result<usize, MessageWriteError> {
     if data.message_id() > u8::MAX.into() {
         return Err(MessageWriteError::MAVLink2Only);
+    }
+    if header.system_id > u8::MAX as u32 {
+        return Err(EncoderError::InvalidMAVLink1SystemId {
+            id: header.system_id,
+        }
+        .into());
     }
     let mut message_raw = MAVLinkV1MessageRaw::new();
     message_raw.serialize_message(header, data);
