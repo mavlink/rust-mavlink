@@ -175,4 +175,27 @@ mod test_v1_encode_decode {
         );
         assert!(buf.is_empty(), "No bytes should be written");
     }
+
+    #[test]
+    pub fn test_overflowing_system_id() {
+        // MAVLink 1 only has one byte for the system id
+        let header = mavlink::MavHeader {
+            system_id: 256,
+            ..crate::test_shared::COMMON_MSG_HEADER
+        };
+        let msg_data = mavlink::dialects::common::MavMessage::HEARTBEAT(
+            crate::test_shared::get_heartbeat_msg(),
+        );
+        let mut buf = vec![];
+        assert!(
+            matches!(
+                mavlink::write_v1_msg(&mut buf, header, &msg_data),
+                Err(mavlink::error::MessageWriteError::Encode(
+                    mavlink::error::EncoderError::InvalidMAVLink1SystemId { id: 256 }
+                ))
+            ),
+            "Writing with system id 256 should return an error for MAVLink 1"
+        );
+        assert!(buf.is_empty(), "No bytes should be written");
+    }
 }
