@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `mavlink/src/dialects/dynamic.rs`."><title>dynamic.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-84fdf7ee.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="mavlink" data-themes="" data-resource-suffix="" data-rustdoc-version="1.103.0-nightly (9431e4e32 2026-12-23)" data-channel="nightly" data-search-js="search-cb405593.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-b6a7e907.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-78d45f05.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-101b5a15.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">mavlink/dialects/</div>dynamic.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Dynamically loaded MAVLink dialects.
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `mavlink/src/dialects/dynamic.rs`."><title>dynamic.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-84fdf7ee.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="mavlink" data-themes="" data-resource-suffix="" data-rustdoc-version="1.103.0-nightly (33686a574 2026-12-24)" data-channel="nightly" data-search-js="search-cb405593.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-b6a7e907.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-78d45f05.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-101b5a15.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">mavlink/dialects/</div>dynamic.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Dynamically loaded MAVLink dialects.
 <a href=#2 id=2 data-nosnippet>2</a>//!
 <a href=#3 id=3 data-nosnippet>3</a>//! [`DynamicDialect`] loads MAVLink XML definitions at runtime and
 <a href=#4 id=4 data-nosnippet>4</a>//! implements [`Dialect`] for encoding and decoding [`DynamicMessage`].
@@ -710,34 +710,21 @@
 <a href=#710 id=710 data-nosnippet>710</a>    <span class="attr">#[test]
 <a href=#711 id=711 data-nosnippet>711</a>    #[cfg(feature = <span class="string">"serde"</span>)]
 <a href=#712 id=712 data-nosnippet>712</a>    </span><span class="kw">fn </span>serialize_message_with_unknown_bits() {
-<a href=#713 id=713 data-nosnippet>713</a>        <span class="kw">use </span><span class="kw">crate</span>::dialects::common::{CAMERA_IMAGE_CAPTURED_DATA, MavBool};
+<a href=#713 id=713 data-nosnippet>713</a>        <span class="kw">use </span><span class="kw">crate</span>::dialects::common::{MavPowerStatus, POWER_STATUS_DATA};
 <a href=#714 id=714 data-nosnippet>714</a>
 <a href=#715 id=715 data-nosnippet>715</a>        <span class="kw">let </span>dialect = common_dialect();
-<a href=#716 id=716 data-nosnippet>716</a>        <span class="kw">let </span>expected = MavMessage::CAMERA_IMAGE_CAPTURED(CAMERA_IMAGE_CAPTURED_DATA {
-<a href=#717 id=717 data-nosnippet>717</a>            capture_result: MavBool::from_bits_retain(u8::MAX <span class="kw">as _</span>),
-<a href=#718 id=718 data-nosnippet>718</a>            file_url: <span class="string">"image.jpg"</span>.into(),
-<a href=#719 id=719 data-nosnippet>719</a>            q: [<span class="number">1.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
-<a href=#720 id=720 data-nosnippet>720</a>            ..Default::default()
-<a href=#721 id=721 data-nosnippet>721</a>        });
-<a href=#722 id=722 data-nosnippet>722</a>        <span class="kw">let </span>expected = serde_json::to_value(expected).unwrap();
-<a href=#723 id=723 data-nosnippet>723</a>
-<a href=#724 id=724 data-nosnippet>724</a>        <span class="kw">for </span>flags <span class="kw">in </span>[
-<a href=#725 id=725 data-nosnippet>725</a>            (-<span class="number">1i8</span>).into(),
-<a href=#726 id=726 data-nosnippet>726</a>            expected[<span class="string">"capture_result"</span>].as_str().unwrap().into(),
-<a href=#727 id=727 data-nosnippet>727</a>        ] {
-<a href=#728 id=728 data-nosnippet>728</a>            <span class="kw">let </span>message = dialect
-<a href=#729 id=729 data-nosnippet>729</a>                .message_from_fields(
-<a href=#730 id=730 data-nosnippet>730</a>                    MavlinkVersion::V2,
-<a href=#731 id=731 data-nosnippet>731</a>                    <span class="string">"CAMERA_IMAGE_CAPTURED"</span>,
-<a href=#732 id=732 data-nosnippet>732</a>                    [
-<a href=#733 id=733 data-nosnippet>733</a>                        (<span class="string">"capture_result"</span>, flags),
-<a href=#734 id=734 data-nosnippet>734</a>                        (<span class="string">"file_url"</span>, <span class="string">"image.jpg"</span>.into()),
-<a href=#735 id=735 data-nosnippet>735</a>                        (<span class="string">"q"</span>, [<span class="number">1.0f32</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>].into()),
-<a href=#736 id=736 data-nosnippet>736</a>                    ],
-<a href=#737 id=737 data-nosnippet>737</a>                )
-<a href=#738 id=738 data-nosnippet>738</a>                .unwrap();
-<a href=#739 id=739 data-nosnippet>739</a>            <span class="macro">assert_eq!</span>(serde_json::to_value(message).unwrap(), expected);
-<a href=#740 id=740 data-nosnippet>740</a>        }
-<a href=#741 id=741 data-nosnippet>741</a>    }
-<a href=#742 id=742 data-nosnippet>742</a>}
+<a href=#716 id=716 data-nosnippet>716</a>        <span class="kw">let </span>expected = MavMessage::POWER_STATUS(POWER_STATUS_DATA {
+<a href=#717 id=717 data-nosnippet>717</a>            flags: MavPowerStatus::from_bits_retain(u16::MAX),
+<a href=#718 id=718 data-nosnippet>718</a>            ..Default::default()
+<a href=#719 id=719 data-nosnippet>719</a>        });
+<a href=#720 id=720 data-nosnippet>720</a>        <span class="kw">let </span>expected = serde_json::to_value(expected).unwrap();
+<a href=#721 id=721 data-nosnippet>721</a>
+<a href=#722 id=722 data-nosnippet>722</a>        <span class="kw">for </span>flags <span class="kw">in </span>[u16::MAX.into(), expected[<span class="string">"flags"</span>].as_str().unwrap().into()] {
+<a href=#723 id=723 data-nosnippet>723</a>            <span class="kw">let </span>message = dialect
+<a href=#724 id=724 data-nosnippet>724</a>                .message_from_fields(MavlinkVersion::V2, <span class="string">"POWER_STATUS"</span>, [(<span class="string">"flags"</span>, flags)])
+<a href=#725 id=725 data-nosnippet>725</a>                .unwrap();
+<a href=#726 id=726 data-nosnippet>726</a>            <span class="macro">assert_eq!</span>(serde_json::to_value(message).unwrap(), expected);
+<a href=#727 id=727 data-nosnippet>727</a>        }
+<a href=#728 id=728 data-nosnippet>728</a>    }
+<a href=#729 id=729 data-nosnippet>729</a>}
 </code></pre></div></section></main></body></html>
