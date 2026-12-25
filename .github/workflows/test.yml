@@ -16,12 +16,23 @@ jobs:
   linting:
     runs-on: ubuntu-latest
     env:
-      CLIPPY_ARGS: --all --all-targets --features format-generated-code --features mav2-message-signing --features tokio
+      CLIPPY_ARGS: --workspace --all-targets --all-features -j1
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@nightly
         with:
-          components: clippy
+          components: clippy, rustfmt
+      # Checking all generated bindings together peaks above the runner's 16 GiB of RAM.
+      - name: Provide swap for Clippy
+        run: |
+          sudo fallocate -l 12G /mnt/clippy.swap
+          sudo chmod 600 /mnt/clippy.swap
+          sudo mkswap /mnt/clippy.swap
+          sudo swapon /mnt/clippy.swap
       - uses: actions-rs-plus/clippy-check@v2.8.1
         with:
           args: --timings ${{ env.CLIPPY_ARGS }}
@@ -59,13 +70,7 @@ jobs:
         with:
           components: rustfmt
       - name: Run internal tests
-        run: cargo test --timings --verbose --features "$TEST_FEATURES" ${{ matrix.signing }} -- --nocapture
-      - uses: ./.github/actions/collect-metrics
-        continue-on-error: true
-        with:
-          kind: tests
-          variant: ${{ matrix.dialect }}.${{ matrix.signing && 'signed' || 'unsigned' }}
-          config: ${{ env.TEST_FEATURES }} ${{ matrix.signing }}
+        run: cargo test --verbose --features "$TEST_FEATURES" ${{ matrix.signing }} -- --nocapture
 
   tokio-signing-tests:
     runs-on: ubuntu-latest
@@ -98,8 +103,6 @@ jobs:
   build:
     needs: [formatting, linting, internal-tests, tokio-signing-tests, mavlink-dump, msrv]
     runs-on: ${{ matrix.os }}
-    env:
-      REPORT_ID: ${{ matrix.report_id || matrix.TARGET }}
     strategy:
       fail-fast: false
       matrix:
@@ -122,12 +125,13 @@ jobs:
 
           - os: ubuntu-latest
             TARGET: x86_64-unknown-linux-musl
-            FLAGS: --features dialect-ardupilotmega,mav2-message-extensions
-            report_id: x86_64-unknown-linux-musl.extensions
+            FLAGS: --no-default-features --features std,dialect-common,transport-tcp,transport-udp,transport-direct-serial,tokio,mav2-message-signing,mav2-message-extensions,format-generated-code,serde,ts-rs,arbitrary,wip-messages
+            report_id: std
 
           - os: ubuntu-latest
             TARGET: thumbv7m-none-eabi
-            FLAGS: --no-default-features --features embedded
+            FLAGS: --no-default-features --features embedded,dialect-common,format-generated-code,mav2-message-extensions,wip-messages
+            report_id: embedded
 
           - os: windows-latest
             TARGET: x86_64-pc-windows-msvc
@@ -137,38 +141,47 @@ jobs:
       - name: Building ${{ matrix.TARGET }}
         run: echo "${{ matrix.TARGET }}"
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
         with:
           target: ${{ matrix.TARGET }}
+          components: rustfmt
       - uses: actions-rs/cargo@v1
         with:
           use-cross: true
           command: build
-          args: --timings --verbose --release --package=mavlink --target=${{ matrix.TARGET }} ${{ matrix.FLAGS }}
+          args: ${{ matrix.report_id && '--timings' || '' }} --verbose --release --package=mavlink --target=${{ matrix.TARGET }} ${{ matrix.FLAGS }}
       - uses: ./.github/actions/collect-metrics
+        if: matrix.report_id
         continue-on-error: true
         with:
           kind: release
-          variant: ${{ env.REPORT_ID }}
+          variant: ${{ matrix.report_id }}
           config: ${{ matrix.TARGET }} ${{ matrix.FLAGS }}
           path: target/${{ matrix.TARGET }}/release/libmavlink.rlib
 
   test-embedded-size:
     needs: build
     runs-on: ubuntu-latest
+    env:
+      FEATURES: mavlink/format-generated-code,mavlink/mav2-message-extensions,mavlink/wip-messages
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@nightly
         with:
           target: thumbv7em-none-eabihf
+          components: rustfmt
       - name: Build
         working-directory: ./mavlink/examples/embedded
-        run: cargo +nightly build --timings --artifact-dir $PWD/../../.. --release -Z unstable-options
+        run: cargo +nightly build --timings --artifact-dir $PWD/../../.. --release -Z unstable-options --features "$FEATURES"
       - uses: ./.github/actions/collect-metrics
         continue-on-error: true
         with:
           kind: firmware
-          config: thumbv7em-none-eabihf release
+          config: thumbv7em-none-eabihf release ${{ env.FEATURES }}
           path: mavlink-embedded
           timings: mavlink/examples/embedded/target/cargo-timings/cargo-timing.html
 
@@ -177,6 +190,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        submodules: true
     - uses: dtolnay/rust-toolchain@nightly
       with:
         components: rustfmt

@@ -710,31 +710,18 @@ mod tests {
     #[test]
     #[cfg(feature = "serde")]
     fn serialize_message_with_unknown_bits() {
-        use crate::dialects::common::{CAMERA_IMAGE_CAPTURED_DATA, MavBool};
+        use crate::dialects::common::{MavPowerStatus, POWER_STATUS_DATA};
 
         let dialect = common_dialect();
-        let expected = MavMessage::CAMERA_IMAGE_CAPTURED(CAMERA_IMAGE_CAPTURED_DATA {
-            capture_result: MavBool::from_bits_retain(u8::MAX as _),
-            file_url: "image.jpg".into(),
-            q: [1.0, 0.0, 0.0, 0.0],
+        let expected = MavMessage::POWER_STATUS(POWER_STATUS_DATA {
+            flags: MavPowerStatus::from_bits_retain(u16::MAX),
             ..Default::default()
         });
         let expected = serde_json::to_value(expected).unwrap();
 
-        for flags in [
-            (-1i8).into(),
-            expected["capture_result"].as_str().unwrap().into(),
-        ] {
+        for flags in [u16::MAX.into(), expected["flags"].as_str().unwrap().into()] {
             let message = dialect
-                .message_from_fields(
-                    MavlinkVersion::V2,
-                    "CAMERA_IMAGE_CAPTURED",
-                    [
-                        ("capture_result", flags),
-                        ("file_url", "image.jpg".into()),
-                        ("q", [1.0f32, 0.0, 0.0, 0.0].into()),
-                    ],
-                )
+                .message_from_fields(MavlinkVersion::V2, "POWER_STATUS", [("flags", flags)])
                 .unwrap();
             assert_eq!(serde_json::to_value(message).unwrap(), expected);
         }
