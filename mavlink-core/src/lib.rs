@@ -1569,7 +1569,7 @@ pub async fn write_v2_msg_async<M: Message>(
     Ok(len)
 }
 
-/// Checks that the message ID and the system ID fit in the single byte MAVLink 1 has for each.
+/// Checks that the message ID and the system ID fit in the single byte as required by MAVLink 1.
 fn validate_v1_msg<M: Message>(header: MavHeader, data: &M) -> Result<(), MessageWriteError> {
     if data.message_id() > u8::MAX.into() {
         return Err(MessageWriteError::MAVLink2Only);
