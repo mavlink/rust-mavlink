@@ -1,7 +1,7 @@
 
 [package]
 name = "mavlink"
-version = "0.21.0"
+version = "0.21.1"
 authors = [
     "Todd Stellanova",
     "Michal Podhradsky",
@@ -31,7 +31,7 @@ include = [
 ]
 
 [build-dependencies]
-mavlink-bindgen = { version = "=0.21.0", path = "../mavlink-bindgen", default-features = false }
+mavlink-bindgen = { version = "=0.21.1", path = "../mavlink-bindgen", default-features = false }
 
 [[example]]
 name = "mavlink-dump"
@@ -49,8 +49,8 @@ path = "tests/parity/dump_accepted_frames_rust.rs"
 required-features = ["std", "dialect-all"]
 
 [dependencies]
-mavlink-core = { version="=0.21.0", path = "../mavlink-core", default-features = false }
-mavlink-bindgen = { version = "=0.21.0", path = "../mavlink-bindgen", default-features = false, optional = true }
+mavlink-core = { version="=0.21.1", path = "../mavlink-core", default-features = false }
+mavlink-bindgen = { version = "=0.21.1", path = "../mavlink-bindgen", default-features = false, optional = true }
 bitflags = { workspace = true }
 serde = { version = "1.0.115", optional = true, features = ["derive"] }
 serde_arrays = { version = "0.2.0", optional = true }
