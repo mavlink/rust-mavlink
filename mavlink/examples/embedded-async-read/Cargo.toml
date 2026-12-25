@@ -31,7 +31,7 @@ embassy-stm32 = { version = "0.1", features = [
     "time-driver-any",
 ] }
 
-[dependencies.mavlink] # MAVLink library (wait for 0.9.0 version)
+[dependencies.mavlink]
 path = "../../"
 features = ["dialect-common", "embedded"]
 default-features = false
