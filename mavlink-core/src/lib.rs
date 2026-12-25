@@ -1569,6 +1569,20 @@ pub async fn write_v2_msg_async<M: Message>(
     Ok(len)
 }
 
+/// Checks that the message ID and the system ID fit in the single byte MAVLink 1 has for each.
+fn validate_v1_msg<M: Message>(header: MavHeader, data: &M) -> Result<(), MessageWriteError> {
+    if data.message_id() > u8::MAX.into() {
+        return Err(MessageWriteError::MAVLink2Only);
+    }
+    if header.system_id > u8::MAX as u32 {
+        return Err(EncoderError::InvalidMAVLink1SystemId {
+            id: header.system_id,
+        }
+        .into());
+    }
+    Ok(())
+}
+
 /// Write a MAVLink 1 message to a [`Write`]r.
 ///
 /// # Errors
@@ -1579,15 +1593,7 @@ pub fn write_v1_msg<M: Message, W: Write>(
     header: MavHeader,
     data: &M,
 ) -> Result<usize, MessageWriteError> {
-    if data.message_id() > u8::MAX.into() {
-        return Err(MessageWriteError::MAVLink2Only);
-    }
-    if header.system_id > u8::MAX as u32 {
-        return Err(EncoderError::InvalidMAVLink1SystemId {
-            id: header.system_id,
-        }
-        .into());
-    }
+    validate_v1_msg(header, data)?;
     let mut message_raw = MAVLinkV1MessageRaw::new();
     message_raw.serialize_message(header, data);
 
@@ -1610,15 +1616,7 @@ pub async fn write_v1_msg_async<M: Message, W: AsyncWrite + Unpin>(
     header: MavHeader,
     data: &M,
 ) -> Result<usize, MessageWriteError> {
-    if data.message_id() > u8::MAX.into() {
-        return Err(MessageWriteError::MAVLink2Only);
-    }
-    if header.system_id > u8::MAX as u32 {
-        return Err(EncoderError::InvalidMAVLink1SystemId {
-            id: header.system_id,
-        }
-        .into());
-    }
+    validate_v1_msg(header, data)?;
     let mut message_raw = MAVLinkV1MessageRaw::new();
     message_raw.serialize_message(header, data);
 
@@ -1640,15 +1638,7 @@ pub async fn write_v1_msg_async<M: Message>(
     header: MavHeader,
     data: &M,
 ) -> Result<usize, MessageWriteError> {
-    if data.message_id() > u8::MAX.into() {
-        return Err(MessageWriteError::MAVLink2Only);
-    }
-    if header.system_id > u8::MAX as u32 {
-        return Err(EncoderError::InvalidMAVLink1SystemId {
-            id: header.system_id,
-        }
-        .into());
-    }
+    validate_v1_msg(header, data)?;
     let mut message_raw = MAVLinkV1MessageRaw::new();
     message_raw.serialize_message(header, data);
 
