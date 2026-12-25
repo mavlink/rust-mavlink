@@ -2,6 +2,7 @@ mod test_shared;
 
 #[cfg(feature = "dialect-common")]
 mod test_file_connections {
+    use crate::test_shared::{LOG_FRAME_COUNT, RAW_LOG_PATH};
     #[cfg(feature = "tokio")]
     use mavlink::AsyncMavConnection;
     use mavlink::MavConnection;
@@ -12,14 +13,10 @@ mod test_file_connections {
     #[cfg(feature = "tokio")]
     #[tokio::test]
     pub async fn test_file_async_read_raw() {
-        let tlog = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/log.tlog")
+        let filename = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(RAW_LOG_PATH)
             .canonicalize()
             .unwrap();
-
-        let tlog = tlog.to_str().unwrap();
-
-        let filename = std::path::Path::new(tlog);
         let filename = filename.to_str().unwrap();
         dbg!(filename);
 
@@ -57,22 +54,15 @@ mod test_file_connections {
         }
 
         println!("Number of parsed messages: {counter}");
-        assert!(
-            counter == 1426,
-            "Unable to hit the necessary amount of matches"
-        );
+        assert_eq!(counter, LOG_FRAME_COUNT);
     }
 
     #[test]
     pub fn test_file_read_raw() {
-        let tlog = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/log.tlog")
+        let filename = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(RAW_LOG_PATH)
             .canonicalize()
             .unwrap();
-
-        let tlog = tlog.to_str().unwrap();
-
-        let filename = std::path::Path::new(tlog);
         let filename = filename.to_str().unwrap();
         dbg!(filename);
 
@@ -109,9 +99,6 @@ mod test_file_connections {
         }
 
         println!("Number of parsed messages: {counter}");
-        assert!(
-            counter == 1426,
-            "Unable to hit the necessary amount of matches"
-        );
+        assert_eq!(counter, LOG_FRAME_COUNT);
     }
 }
