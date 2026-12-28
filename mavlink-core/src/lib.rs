@@ -1002,6 +1002,14 @@ impl MAVLinkV2MessageRaw {
         &self.0[..frame_len]
     }
 
+    fn reset_incompatibility_flags(&mut self, system_id: u32) {
+        *self.incompatibility_flags_mut() = if system_id > u8::MAX as u32 {
+            consts::v2::IFLAG_SYSID32
+        } else {
+            0
+        };
+    }
+
     fn serialize_stx_and_header_and_crc(
         &mut self,
         header: MavHeader,
@@ -1060,9 +1068,7 @@ impl MAVLinkV2MessageRaw {
     ///
     /// This does not set any compatiblity or incompatiblity flags.
     pub fn serialize_message<M: Message>(&mut self, header: MavHeader, message: &M) {
-        if header.system_id > u8::MAX as u32 {
-            *self.incompatibility_flags_mut() = consts::v2::IFLAG_SYSID32;
-        }
+        self.reset_incompatibility_flags(header.system_id);
         let payload_offset = self.payload_offset();
         let payload_buf = &mut self.0[payload_offset..(payload_offset + consts::MAX_PAYLOAD_LEN)];
         let payload_length = message.ser(MavlinkVersion::V2, payload_buf);
@@ -1084,9 +1090,7 @@ impl MAVLinkV2MessageRaw {
         dialect: &D,
         message: &D::Message,
     ) -> Result<(), EncoderError> {
-        if header.system_id > u8::MAX as u32 {
-            *self.incompatibility_flags_mut() = consts::v2::IFLAG_SYSID32;
-        }
+        self.reset_incompatibility_flags(header.system_id);
         let payload_offset = self.payload_offset();
         let payload = &mut self.0[payload_offset..(payload_offset + consts::MAX_PAYLOAD_LEN)];
         let message_id = dialect.message_id(message);
@@ -1167,9 +1171,7 @@ impl MAVLinkV2MessageRaw {
     }
 
     pub fn serialize_message_data<D: MessageData>(&mut self, header: MavHeader, message_data: &D) {
-        if header.system_id > u8::MAX as u32 {
-            *self.incompatibility_flags_mut() = consts::v2::IFLAG_SYSID32;
-        }
+        self.reset_incompatibility_flags(header.system_id);
         let payload_offset = self.payload_offset();
         let payload_buf = &mut self.0[payload_offset..(payload_offset + consts::MAX_PAYLOAD_LEN)];
         let payload_length = message_data.ser(MavlinkVersion::V2, payload_buf);

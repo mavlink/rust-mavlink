@@ -192,6 +192,36 @@ mod test_v2_encode_decode {
     }
 
     #[test]
+    pub fn test_reuse_raw_after_sysid32() {
+        let heartbeat_msg = crate::test_shared::get_heartbeat_msg();
+        let msg = mavlink::dialects::common::MavMessage::HEARTBEAT(heartbeat_msg.clone());
+        let sysid32 = crate::test_shared::SYSID32_MSG_HEADER;
+        let header = crate::test_shared::COMMON_MSG_HEADER;
+        let mut raw_msg = mavlink::MAVLinkV2MessageRaw::new();
+
+        raw_msg.serialize_message_data(sysid32, &heartbeat_msg);
+        raw_msg.serialize_message_data(header, &heartbeat_msg);
+        assert_eq!(raw_msg.raw_bytes(), HEARTBEAT_V2);
+
+        raw_msg.serialize_message(sysid32, &msg);
+        raw_msg.serialize_message(header, &msg);
+        assert_eq!(raw_msg.raw_bytes(), HEARTBEAT_V2);
+    }
+
+    #[cfg(feature = "mav2-message-signing")]
+    #[test]
+    pub fn test_reuse_raw_after_signing() {
+        let heartbeat_msg = crate::test_shared::get_heartbeat_msg();
+        let msg = mavlink::dialects::common::MavMessage::HEARTBEAT(heartbeat_msg);
+        let header = crate::test_shared::COMMON_MSG_HEADER;
+        let mut raw_msg = mavlink::MAVLinkV2MessageRaw::new();
+
+        raw_msg.serialize_message_for_signing(header, &msg);
+        raw_msg.serialize_message(header, &msg);
+        assert_eq!(raw_msg.raw_bytes(), HEARTBEAT_V2);
+    }
+
+    #[test]
     #[cfg(feature = "std")]
     pub fn test_read_error() {
         use std::io::ErrorKind;
