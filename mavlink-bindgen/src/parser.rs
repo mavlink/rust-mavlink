@@ -1926,6 +1926,19 @@ fn is_valid_parent(p: Option<MavXmlElement>, s: MavXmlElement) -> bool {
     }
 }
 
+/// Parse an enum entry value in one of the formats allowed by `mavschema.xsd`
+fn parse_enum_value(value: &str) -> Option<u64> {
+    if let Some(exponent) = value.strip_prefix("2**") {
+        return 2_u64.checked_pow(exponent.parse().ok()?);
+    }
+    let (digits, radix) = match value.get(..2) {
+        Some("0x" | "0X") => (&value[2..], 16),
+        Some("0b" | "0B") => (&value[2..], 2),
+        _ => (value, 10),
+    };
+    u64::from_str_radix(digits, radix).ok()
+}
+
 pub fn parse_profile(
     definitions_dir: &Path,
     definition_file: &Path,
@@ -2073,14 +2086,9 @@ pub fn parse_profile(
                                 }
                                 b"value" => {
                                     let value = String::from_utf8_lossy(&attr.value);
-                                    // Deal with hexadecimal numbers
-                                    let (src, radix) = value
-                                        .strip_prefix("0x")
-                                        .map(|value| (value, 16))
-                                        .unwrap_or((value.as_ref(), 10));
+                                    // Deal with hexadecimal, binary and power of two numbers
                                     entry.value = Some(
-                                        u64::from_str_radix(src, radix)
-                                            .expect("invalid enum entry value"),
+                                        parse_enum_value(&value).expect("invalid enum entry value"),
                                     );
                                 }
                                 _ => (),
@@ -2507,6 +2515,30 @@ fn to_pascal_case(text: impl AsRef<[u8]>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_enum_values_in_every_schema_format() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("test.xml"),
+            r#"<mavlink><enums><enum name="TEST">
+                <entry value="0X10" name="TEST_HEX"/>
+                <entry value="0b101" name="TEST_BINARY"/>
+                <entry value="2**3" name="TEST_POWER"/>
+            </enum></enums></mavlink>"#,
+        )
+        .unwrap();
+
+        let profile =
+            parse_profile(dir.path(), Path::new("test.xml"), &mut HashSet::new()).unwrap();
+
+        let values: Vec<_> = profile.enums["Test"]
+            .entries
+            .iter()
+            .map(|entry| entry.value)
+            .collect();
+        assert_eq!(values, [Some(16), Some(5), Some(8)]);
+    }
 
     #[test]
     fn emits_target_id_match_arms() {
