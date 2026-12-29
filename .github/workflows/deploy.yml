@@ -63,6 +63,10 @@ jobs:
           }
           update_example mavlink README.md
           update_example mavlink-bindgen mavlink-bindgen/README.md
+
+          # Cargo packages the XML files without the submodule's Git metadata.
+          git rev-parse --verify HEAD:mavlink/mavlink > mavlink/build/mavlink.sha
+          git add mavlink/build/mavlink.sha
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -am "Release $version"
