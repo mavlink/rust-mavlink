@@ -42,6 +42,15 @@ fn main() -> ExitCode {
             let sha = String::from_utf8_lossy(&output.stdout).trim().to_string();
             println!("cargo:rustc-env=MAVLINK_SHA={sha}");
         }
+    } else {
+        // Release builds package the submodule revision alongside the build script.
+        println!("cargo:rerun-if-changed=build");
+        if let Ok(sha) = std::fs::read_to_string(src_dir.join("build/mavlink.sha")) {
+            let sha = sha.trim();
+            if sha.len() == 40 && sha.bytes().all(|c| c.is_ascii_hexdigit()) {
+                println!("cargo:rustc-env=MAVLINK_SHA={sha}");
+            }
+        }
     }
 
     // find & apply patches to XML definitions to avoid crashes
