@@ -23,7 +23,12 @@ fn run_snapshot(def_file: &str) {
 
     glob!(out_dir, "**/*.rs", |path| {
         let contents = fs::read_to_string(path).expect("read generated file");
-        assert_snapshot!(def_file, contents);
+        // SMART_BATTERY_INFO has five additional fields when extensions are enabled.
+        if cfg!(feature = "mav2-message-extensions") && path.ends_with("superseded.rs") {
+            assert_snapshot!("superseded.xml-extensions", contents);
+        } else {
+            assert_snapshot!(def_file, contents);
+        }
     });
 }
 
