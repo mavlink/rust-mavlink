@@ -1418,6 +1418,14 @@ impl MavField {
         if self.is_undersized {
             ts.extend(quote!(#[doc = "This field can not store all possible values of its associated bitflag enum."]));
         }
+        if self.is_extension {
+            if !ts.is_empty() {
+                ts.extend(quote!(#[doc = ""]));
+            }
+            ts.extend(quote! {
+                #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions)."]
+            });
+        }
         ts
     }
 
@@ -2800,6 +2808,24 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(bin_range_param.format_valid_values(), "0, 1");
+    }
+
+    #[test]
+    fn test_emit_extension_field_description() {
+        let mut field = MavField::default();
+        assert!(field.emit_description().is_empty());
+
+        field.is_extension = true;
+        let note = quote! {
+            #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions)."]
+        };
+        assert_eq!(field.emit_description().to_string(), note.to_string());
+
+        field.description = Some("Battery voltage.".to_string());
+        assert_eq!(
+            field.emit_description().to_string(),
+            quote! { #[doc = "Battery voltage."] #[doc = ""] #note }.to_string()
+        );
     }
 
     #[test]

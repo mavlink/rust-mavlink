@@ -210,30 +210,40 @@ pub struct SMART_BATTERY_INFO_DATA {
     #[cfg_attr(feature = "ts-rs", ts(type = "string"))]
     pub device_name: CharArray<50>,
     #[doc = "Maximum per-cell voltage when charged. 0: field not provided."]
+    #[doc = ""]
+    #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions)."]
     #[cfg_attr(
         feature = "serde",
         serde(default = "crate::utils::RustDefault::rust_default")
     )]
     pub charging_maximum_voltage: u16,
     #[doc = "Number of battery cells in series. 0: field not provided."]
+    #[doc = ""]
+    #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions)."]
     #[cfg_attr(
         feature = "serde",
         serde(default = "crate::utils::RustDefault::rust_default")
     )]
     pub cells_in_series: u8,
     #[doc = "Maximum pack discharge current. 0: field not provided."]
+    #[doc = ""]
+    #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions)."]
     #[cfg_attr(
         feature = "serde",
         serde(default = "crate::utils::RustDefault::rust_default")
     )]
     pub discharge_maximum_current: u32,
     #[doc = "Maximum pack discharge burst current. 0: field not provided."]
+    #[doc = ""]
+    #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions)."]
     #[cfg_attr(
         feature = "serde",
         serde(default = "crate::utils::RustDefault::rust_default")
     )]
     pub discharge_maximum_burst_current: u32,
     #[doc = "Manufacture date (DD/MM/YYYY) in ASCII characters, 0 terminated. All 0: field not provided."]
+    #[doc = ""]
+    #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions)."]
     #[cfg_attr(
         feature = "serde",
         serde(default = "crate::utils::RustDefault::rust_default")
