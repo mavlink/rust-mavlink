@@ -1928,14 +1928,24 @@ fn is_valid_parent(p: Option<MavXmlElement>, s: MavXmlElement) -> bool {
 
 /// Parse an enum entry value in one of the formats allowed by `mavschema.xsd`
 fn parse_enum_value(value: &str) -> Option<u64> {
+    fn valid_digits(digits: &str, radix: u32, max_len: usize) -> bool {
+        (1..=max_len).contains(&digits.len()) && digits.chars().all(|c| c.is_digit(radix))
+    }
+
     if let Some(exponent) = value.strip_prefix("2**") {
+        if !valid_digits(exponent, 10, 2) {
+            return None;
+        }
         return 2_u64.checked_pow(exponent.parse().ok()?);
     }
-    let (digits, radix) = match value.get(..2) {
-        Some("0x" | "0X") => (&value[2..], 16),
-        Some("0b" | "0B") => (&value[2..], 2),
-        _ => (value, 10),
+    let (digits, radix, max_len) = match value.get(..2) {
+        Some("0x" | "0X") => (&value[2..], 16, 16),
+        Some("0b" | "0B") => (&value[2..], 2, 64),
+        _ => (value, 10, 20),
     };
+    if !valid_digits(digits, radix, max_len) {
+        return None;
+    }
     u64::from_str_radix(digits, radix).ok()
 }
 
@@ -2079,21 +2089,18 @@ pub fn parse_profile(
                                 mavenum.bitmask = true;
                             }
                         }
-                        Some(&MavXmlElement::Entry) => {
-                            match attr.key.into_inner() {
-                                b"name" => {
-                                    entry.name = String::from_utf8_lossy(&attr.value).to_string();
-                                }
-                                b"value" => {
-                                    let value = String::from_utf8_lossy(&attr.value);
-                                    // Deal with hexadecimal, binary and power of two numbers
-                                    entry.value = Some(
-                                        parse_enum_value(&value).expect("invalid enum entry value"),
-                                    );
-                                }
-                                _ => (),
+                        Some(&MavXmlElement::Entry) => match attr.key.into_inner() {
+                            b"name" => {
+                                entry.name = String::from_utf8_lossy(&attr.value).to_string();
                             }
-                        }
+                            b"value" => {
+                                let value = String::from_utf8_lossy(&attr.value);
+                                entry.value = Some(
+                                    parse_enum_value(&value).expect("invalid enum entry value"),
+                                );
+                            }
+                            _ => (),
+                        },
                         Some(&MavXmlElement::Message) => {
                             match attr.key.into_inner() {
                                 b"name" => {
@@ -2525,6 +2532,9 @@ mod tests {
                 <entry value="0X10" name="TEST_HEX"/>
                 <entry value="0b101" name="TEST_BINARY"/>
                 <entry value="2**3" name="TEST_POWER"/>
+                <entry value="42" name="TEST_DECIMAL"/>
+                <entry value="0xff" name="TEST_HEX_LOWER"/>
+                <entry value="0B11" name="TEST_BINARY_UPPER"/>
             </enum></enums></mavlink>"#,
         )
         .unwrap();
@@ -2537,7 +2547,39 @@ mod tests {
             .iter()
             .map(|entry| entry.value)
             .collect();
-        assert_eq!(values, [Some(16), Some(5), Some(8)]);
+        assert_eq!(
+            values,
+            [Some(16), Some(5), Some(8), Some(42), Some(255), Some(3)]
+        );
+    }
+
+    #[test]
+    fn rejects_enum_values_outside_the_schema() {
+        for value in [
+            "+1",
+            "-1",
+            "0b+1",
+            "0X+FF",
+            "2**+3",
+            "",
+            "0x",
+            "0b",
+            "2**",
+            "2**003",
+            "0x00000000000000001",
+            "0b00000000000000000000000000000000000000000000000000000000000000001",
+            "000000000000000000001",
+            "12a",
+            "0xG",
+            "0b2",
+            "2**a",
+            "１",
+            "2**٣",
+            "2**64",
+            "99999999999999999999",
+        ] {
+            assert_eq!(parse_enum_value(value), None, "value = {value:?}");
+        }
     }
 
     #[test]
