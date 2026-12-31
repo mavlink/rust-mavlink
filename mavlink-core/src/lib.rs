@@ -1002,12 +1002,15 @@ impl MAVLinkV2MessageRaw {
         &self.0[..frame_len]
     }
 
-    fn reset_incompatibility_flags(&mut self, system_id: u32) {
-        *self.incompatibility_flags_mut() = if system_id > u8::MAX as u32 {
-            consts::v2::IFLAG_SYSID32
-        } else {
-            0
-        };
+    fn reset_incompatibility_flags(&mut self, system_id: u32, signed: bool) {
+        let mut flags = 0;
+        if system_id > u8::MAX as u32 {
+            flags |= consts::v2::IFLAG_SYSID32;
+        }
+        if signed {
+            flags |= consts::v2::IFLAG_SIGNED;
+        }
+        *self.incompatibility_flags_mut() = flags;
     }
 
     fn serialize_stx_and_header_and_crc(
@@ -1066,9 +1069,10 @@ impl MAVLinkV2MessageRaw {
 
     /// Serialize a [Message] with a given header into this raw message buffer.
     ///
-    /// This does not set any compatiblity or incompatiblity flags.
+    /// This sets the incompatibility flags for the new frame: `consts::v2::IFLAG_SYSID32` if the system id is over 255, none otherwise.
+    /// This does not set any compatibility flags.
     pub fn serialize_message<M: Message>(&mut self, header: MavHeader, message: &M) {
-        self.reset_incompatibility_flags(header.system_id);
+        self.reset_incompatibility_flags(header.system_id, false);
         let payload_offset = self.payload_offset();
         let payload_buf = &mut self.0[payload_offset..(payload_offset + consts::MAX_PAYLOAD_LEN)];
         let payload_length = message.ser(MavlinkVersion::V2, payload_buf);
@@ -1090,7 +1094,7 @@ impl MAVLinkV2MessageRaw {
         dialect: &D,
         message: &D::Message,
     ) -> Result<(), EncoderError> {
-        self.reset_incompatibility_flags(header.system_id);
+        self.reset_incompatibility_flags(header.system_id, false);
         let payload_offset = self.payload_offset();
         let payload = &mut self.0[payload_offset..(payload_offset + consts::MAX_PAYLOAD_LEN)];
         let message_id = dialect.message_id(message);
@@ -1118,12 +1122,7 @@ impl MAVLinkV2MessageRaw {
         dialect: &D,
         message: &D::Message,
     ) -> Result<(), EncoderError> {
-        let iflags = if header.system_id > u8::MAX as u32 {
-            consts::v2::IFLAG_SYSID32 | consts::v2::IFLAG_SIGNED
-        } else {
-            consts::v2::IFLAG_SIGNED
-        };
-        *self.incompatibility_flags_mut() = iflags;
+        self.reset_incompatibility_flags(header.system_id, true);
         let payload_offset = self.payload_offset();
         let payload = &mut self.0[payload_offset..(payload_offset + consts::MAX_PAYLOAD_LEN)];
         let message_id = dialect.message_id(message);
@@ -1139,7 +1138,7 @@ impl MAVLinkV2MessageRaw {
             message_id,
             payload_length,
             extra_crc,
-            iflags,
+            self.incompatibility_flags(),
         );
         Ok(())
     }
@@ -1150,12 +1149,7 @@ impl MAVLinkV2MessageRaw {
     /// This does not set any compatiblity flags.
     #[cfg(feature = "mav2-message-signing")]
     pub fn serialize_message_for_signing<M: Message>(&mut self, header: MavHeader, message: &M) {
-        let iflags = if header.system_id > u8::MAX as u32 {
-            consts::v2::IFLAG_SYSID32 | consts::v2::IFLAG_SIGNED
-        } else {
-            consts::v2::IFLAG_SIGNED
-        };
-        *self.incompatibility_flags_mut() = iflags;
+        self.reset_incompatibility_flags(header.system_id, true);
         let payload_offset = self.payload_offset();
         let payload_buf = &mut self.0[payload_offset..(payload_offset + consts::MAX_PAYLOAD_LEN)];
         let payload_length = message.ser(MavlinkVersion::V2, payload_buf);
@@ -1166,12 +1160,12 @@ impl MAVLinkV2MessageRaw {
             message_id,
             payload_length,
             M::extra_crc(message_id),
-            iflags,
+            self.incompatibility_flags(),
         );
     }
 
     pub fn serialize_message_data<D: MessageData>(&mut self, header: MavHeader, message_data: &D) {
-        self.reset_incompatibility_flags(header.system_id);
+        self.reset_incompatibility_flags(header.system_id, false);
         let payload_offset = self.payload_offset();
         let payload_buf = &mut self.0[payload_offset..(payload_offset + consts::MAX_PAYLOAD_LEN)];
         let payload_length = message_data.ser(MavlinkVersion::V2, payload_buf);
