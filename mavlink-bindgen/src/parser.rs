@@ -1423,7 +1423,7 @@ impl MavField {
                 ts.extend(quote!(#[doc = ""]));
             }
             ts.extend(quote! {
-                #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions)."]
+                #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions) enabled with the `mav2-message-extensions` feature."]
             });
         }
         ts
@@ -2817,7 +2817,7 @@ mod tests {
 
         field.is_extension = true;
         let note = quote! {
-            #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions)."]
+            #[doc = "This is a [MAVLink 2 extension field](https://mavlink.io/en/guide/define_xml_element.html#message_extensions) enabled with the `mav2-message-extensions` feature."]
         };
         assert_eq!(field.emit_description().to_string(), note.to_string());
 
