@@ -89,9 +89,27 @@ pub mod nulstr {
     {
         let s: String = Deserialize::deserialize(deserializer)?;
         let mut buf = [0u8; N];
-        let bytes = s.as_bytes();
-        let len = bytes.len().min(N);
-        buf[..len].copy_from_slice(&bytes[..len]);
+        let mut len = s.len().min(N);
+        // Do not split a multi-byte character, so that the result serializes again.
+        while !s.is_char_boundary(len) {
+            len -= 1;
+        }
+        buf[..len].copy_from_slice(&s.as_bytes()[..len]);
         Ok(buf)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use serde::de::IntoDeserializer;
+        use serde::de::value::{Error, StrDeserializer};
+
+        #[test]
+        fn deserialize_does_not_split_a_character() {
+            // "é" is two bytes, and only the first one fits
+            let deserializer: StrDeserializer<Error> = "abcdé".into_deserializer();
+            let buf: [u8; 5] = super::deserialize(deserializer).unwrap();
+            assert_eq!(&buf, b"abcd\0");
+            assert!(core::str::from_utf8(&buf).is_ok());
+        }
     }
 }
