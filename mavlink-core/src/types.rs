@@ -89,9 +89,12 @@ impl<const N: usize> From<CharArray<N>> for [u8; N] {
 impl<const N: usize> From<&str> for CharArray<N> {
     fn from(s: &str) -> Self {
         let mut data = [0u8; N];
-        let bytes = s.as_bytes();
-        let len = bytes.len().min(N);
-        data[..len].copy_from_slice(&bytes[..len]);
+        let mut len = s.len().min(N);
+        // Do not split a multi-byte character, so that `to_str` can read it back.
+        while !s.is_char_boundary(len) {
+            len -= 1;
+        }
+        data[..len].copy_from_slice(&s.as_bytes()[..len]);
         Self::new(data)
     }
 }
@@ -159,6 +162,17 @@ mod tests {
         let ca: CharArray<10> = "abc".into();
         assert_eq!(ca.len(), 10);
         assert_eq!(ca.to_str().unwrap(), "abc");
+    }
+
+    #[test]
+    fn char_array_from_str_does_not_split_a_character() {
+        // "é" is two bytes, and only the first one fits
+        let ca: CharArray<5> = "abcdé".into();
+        assert_eq!(ca.to_str().unwrap(), "abcd");
+        assert_eq!(ca[4], 0);
+
+        let ca: CharArray<6> = "abcdé".into();
+        assert_eq!(ca.to_str().unwrap(), "abcdé");
     }
 
     #[test]
